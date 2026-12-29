@@ -17,6 +17,11 @@ returns boolean language sql stable security definer
 set search_path = public
 as $$ select exists(select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin' and not p.suspended); $$;
 
+create or replace function public.current_pse_role()
+returns text language sql stable security definer
+set search_path = public
+as $ select p.role from public.profiles p where p.id = auth.uid(); $;
+
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer
 set search_path = public
@@ -119,7 +124,7 @@ alter table public.sync_jobs enable row level security;
 create policy "profiles_select_own_or_admin" on public.profiles for select using (id = auth.uid() or public.is_pse_admin());
 create policy "profiles_update_own_safe_or_admin" on public.profiles for update
 using (id = auth.uid() or public.is_pse_admin())
-with check ((id = auth.uid() and role = (select p.role from public.profiles p where p.id = auth.uid())) or public.is_pse_admin());
+with check ((id = auth.uid() and role = public.current_pse_role()) or public.is_pse_admin());
 
 -- Public portfolio content; all writes require an administrator.
 create policy "businesses_public_read" on public.businesses for select using (true);
