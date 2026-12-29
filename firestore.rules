@@ -1,0 +1,121 @@
+// PSE Businesses — Pilots Sales Enterprise
+// Firestore Security Rules
+//
+// Security model:
+//  • Public (anyone, including signed-out visitors): read published portfolio
+//    content — businesses, services, announcements, settings.
+//  • Signed-in users have a profile document users/{uid} with role "user".
+//    They may read/update only their own safe profile fields and may NEVER
+//    change their own role (enforced here, in the backend functions, and UI).
+//  • Administrators (role == "admin" on their profile document) manage all
+//    collections and may change OTHER users' roles.
+//  • Contact-form messages: anyone may create one; only admins may read them.
+//  • Finance, customers, subscriptions, investments, notifications and audit
+//    logs are admin-only.
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- helpers ----------------------------------------------------------
+    function signedIn() {
+      return request.auth != null;
+    }
+    function uid() {
+      return request.auth.uid;
+    }
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(uid()));
+    }
+    function isAdmin() {
+      return signedIn() && profile().data.get('role', 'user') == 'admin';
+    }
+    function isSelf(userId) {
+      return signedIn() && uid() == userId;
+    }
+    function onlySafeProfileFieldsChanged(before, after) {
+      return after.diff(before).affectedKeys()
+        .hasOnly(['displayName', 'lastLoginAt']);
+    }
+
+    // ---- public portfolio content ----------------------------------------
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /businesses/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /services/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /announcements/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---- contact-form messages -------------------------------------------
+    match /messages/{docId} {
+      allow create: if request.resource.data.keys().hasAll(['name', 'email', 'subject', 'body', 'read', 'createdAt'])
+        && request.resource.data.read == false;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---- user profiles & role management ---------------------------------
+    match /users/{userId} {
+      // Own profile or any admin.
+      allow read: if isSelf(userId) || isAdmin();
+
+      // A new profile can only be created for yourself, always as role "user".
+      // (Admins created later are promoted by an existing admin or the
+      //  setUserRole Cloud Function using the Admin SDK.)
+      allow create: if isSelf(userId)
+        && request.resource.data.role == 'user';
+
+      allow update: if
+        // Admins may update other users, including their role — but never
+        // their own role.
+        (isAdmin()
+          && !(isSelf(userId) && request.resource.data.role != resource.data.role))
+        ||
+        // Users may update only safe fields on their own profile, and the
+        // role must stay exactly as it was.
+        (isSelf(userId)
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.email == resource.data.email
+          && onlySafeProfileFieldsChanged(resource.data, request.resource.data));
+
+      allow delete: if isAdmin() && !isSelf(userId);
+    }
+
+    // ---- admin-only operational & financial data --------------------------
+    match /transactions/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /subscriptions/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /investments/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /customers/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /notifications/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /auditLogs/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Default deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
