@@ -174,6 +174,19 @@ const UNAVAILABLE =
   'Business monitoring is not available right now. Please contact your system administrator.';
 const FUNCTION_UNAVAILABLE =
   'Business monitoring could not be reached. Check the Cloud Functions deployment and your connection, then try again.';
+/**
+ * The callable request never returned a valid response. Each cause gets its
+ * own message so an administrator can act on the real problem instead of
+ * guessing: a 404 means the functions are not deployed in the region/project
+ * this site calls, an unavailable/internal response means the service is
+ * down, and a network failure means the request did not leave the browser.
+ */
+const FUNCTIONS_NOT_DEPLOYED =
+  'The monitoring Cloud Functions are not deployed where this site calls them (or were deployed to a different region or project). Deploy them with: firebase deploy --project <project-id> --only functions,firestore:rules,firestore:indexes — then refresh this page.';
+const FUNCTIONS_DOWN =
+  'The monitoring service is temporarily unavailable — the Cloud Functions may be restarting. Try again in a moment.';
+const FUNCTIONS_NETWORK =
+  'The monitoring service could not be reached from this browser. Check your connection and try again.';
 
 function errorCode(err: unknown): string {
   return String((err as { code?: unknown } | null)?.code || '').toLowerCase();
@@ -210,13 +223,25 @@ function friendlyError(err: unknown): string {
   const cleaned = raw.replace(/^[a-z][a-z0-9_-]*\/[a-z0-9_-]+:\s*/i, '').trim();
   const normalized = cleaned.toLowerCase();
   if (cleaned === UNAVAILABLE) return UNAVAILABLE;
-  if (
-    !cleaned ||
-    ['internal', 'unknown', 'not-found', 'unavailable', 'network error', 'failed to fetch'].includes(normalized)
-  ) {
-    // The SDK produced only a bare code word — no usable detail (function
-    // missing or in another region, CORS/network failure, server crashed
-    // before it could describe the problem). One honest message for all.
+  // Well-known callable failure codes map to their own actionable message,
+  // regardless of the wording the SDK attached. Checking the code first means
+  // "functions/not-found: Function not found" still reports the deployment
+  // problem rather than a bare sentence.
+  //   • not-found              → the callable does not exist in the region/
+  //                              project the browser is calling (not deployed,
+  //                              or wrong region/project)
+  //   • unavailable/internal/
+  //     deadline-exceeded      → the function exists but did not answer
+  //   • network error / failed to fetch → the request never reached the service
+  const code = errorCode(err);
+  if (code.includes('not-found')) return FUNCTIONS_NOT_DEPLOYED;
+  if (code.includes('unavailable') || code.includes('internal') || code.includes('deadline')) {
+    return FUNCTIONS_DOWN;
+  }
+  if (normalized === 'network error' || normalized === 'failed to fetch') return FUNCTIONS_NETWORK;
+  if (!cleaned || ['internal', 'unknown', 'not-found', 'unavailable', 'network error', 'failed to fetch'].includes(normalized)) {
+    // The SDK produced only a bare code word with no usable detail: one
+    // honest message for the remaining cases.
     return FUNCTION_UNAVAILABLE;
   }
   // The server sent a real, human sentence (including its safe internal-error
@@ -432,6 +457,7 @@ export const monitoringApi = {
     call<{ ok: boolean; rates: Record<string, { rate: number; asOf: string }>; updatedAt: string }>(
       'monitoringSaveExchangeRates',
       { rates },
+      (h) => writeExchangeRatesSnapshot(h, rates),
     ),
 };
 
