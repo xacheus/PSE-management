@@ -10,6 +10,12 @@ PSE Businesses runs in two modes:
 > **Never launch production in local demo mode.** Demo accounts and data exist only in one browser,
 > and the demo administrator shortcut (see below) must never be reachable by real users.
 
+> **Current status:** the Firebase project **`pse-management`** is created and its web config is
+> connected via `.env.local` (gitignored — set the same values as environment variables on any other
+> host). Remaining go-live steps: enable Email/Password authentication, create the Firestore database
+> if needed, deploy `firestore.rules`, bootstrap the first administrator, then seed the founding
+> portfolio from the dashboard. Until those are done, previews may show friendly empty states.
+
 ---
 
 ## 1. Create the Firebase project

@@ -60,7 +60,7 @@ export default function IntegrationsPage() {
   const steps = [
     {
       title: 'Create a Firebase project',
-      body: 'In the Firebase console, create the PSE Businesses project (suggested ID: pse-businesses) and enable Google Analytics optionally.',
+      body: 'The PSE Businesses Firebase project (pse-management) has been created and its web config is connected to this site. Enable Google Analytics optionally.',
     },
     {
       title: 'Enable Authentication (Email/Password)',
