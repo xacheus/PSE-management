@@ -266,13 +266,26 @@ Every imported record carries: `sourceBusiness`, `sourceBusinessName`,
 
 ## 9. Troubleshooting
 
-- **“Business information unavailable” / “internal”** — the browser did not receive a valid callable
-  response. This can be a missing or failed Cloud Functions deployment, a project/region mismatch,
-  CORS/network failure, or an unhandled function exception. Check the Functions logs and confirm that
-  the web app's `VITE_FIREBASE_PROJECT_ID` matches the project containing the functions. Deploy with
-  `firebase deploy --only functions,firestore:rules,firestore:indexes` after setting the server-only
-  credentials. Read-only pages can recover from the existing central snapshot directly; Refresh and
-  exchange-rate writes still require the deployed functions.
+- **“Business monitoring could not be reached…”** — the browser's callable request did not return a
+  valid response. The three usual causes, in order:
+  1. **Region mismatch.** The functions pin `us-central1` server-side (`functions/index.js`,
+     `functions/src/monitoring/api.js`) and the web app calls the same region
+     (`FUNCTIONS_REGION` in `src/lib/firebase.ts`, default `us-central1`). If the functions were
+     deployed from an older build, or `VITE_FIREBASE_FUNCTIONS_REGION` was set to something
+     else, every monitoring call 404s. Fix: redeploy the functions (below) and leave
+     `VITE_FIREBASE_FUNCTIONS_REGION` empty unless you deliberately pin a different region on
+     **both** sides, then rebuild/redeploy the website.
+  2. **Wrong project.** The functions must be deployed to the **same** project as the web app's
+     `VITE_FIREBASE_PROJECT_ID`. Deploy explicitly against it:
+     `firebase deploy --project <VITE_FIREBASE_PROJECT_ID> --only functions,firestore:rules,firestore:indexes`
+     after setting the server-only credentials.
+  3. **Functions not deployed / failing to start.** Verify with `firebase functions:list` (all
+     `monitoring*` functions present in `us-central1`) and check the Functions logs for a startup
+     error. Requires the Blaze plan.
+  Read-only pages recover from the existing central snapshot directly when a callable is
+  unreachable, and exchange-rate saving falls back to an admin-only direct write — so a functions
+  outage no longer blanks those screens. **Refresh** (pulling fresh records from a source business)
+  always requires the deployed functions, because source credentials exist only on the server.
 - **“Not connected”** — no key in the functions environment for that business.
 - **“Needs attention”** — open the business → Database. Collections with a read
   problem also record the reason in `integrationHealth`.

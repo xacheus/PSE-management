@@ -76,10 +76,17 @@ firebase deploy --only firestore:rules
 
 ```bash
 cd functions && npm install && cd ..
-firebase deploy --only functions
+firebase deploy --project <your-project-id> --only functions,firestore:rules,firestore:indexes
 ```
 
-Requires the **Blaze plan** (callable functions/triggers beyond free quota).
+Requires the **Blaze plan** (callable functions/triggers beyond free quota). Deploy to the **same
+project** as `VITE_FIREBASE_PROJECT_ID` in the web app's env — functions deployed to a different
+project are invisible to the site. Callable functions are pinned to region **`us-central1`** on
+both sides (server: `functions/index.js` / `functions/src/monitoring/api.js`; web app:
+`FUNCTIONS_REGION` in `src/lib/firebase.ts`). Do not set
+`VITE_FIREBASE_FUNCTIONS_REGION` unless you also redeploy the functions to that region — a
+client/server region mismatch makes every callable fail with “could not be reached”. Verify a
+deploy with `firebase functions:list`.
 
 - **`setUserRole`** (callable) — verifies the caller is an admin, rejects self-changes, writes
   `users/{uid}.role`, syncs the custom claim `{ role, admin }`, and writes an audit entry.

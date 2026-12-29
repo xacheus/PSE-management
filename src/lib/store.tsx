@@ -29,6 +29,7 @@ import {
 } from 'react';
 import { uid } from './format';
 import {
+  FUNCTIONS_REGION,
   getFirebase,
   isFirebaseConfigured,
   firebaseConfig,
