@@ -36,7 +36,7 @@ export default function Home() {
     <>
       {/* ---------------------------------------------------------------- hero */}
       <section className="hero">
-        <img className="hero-bg" src="/images/hero.jpg" alt="PSE Businesses team collaborating in a modern office" />
+        <img className="hero-bg" fetchPriority="high" src="/images/hero.jpg" alt="PSE Businesses team collaborating in a modern office" />
         <div className="container">
           <div className="hero-content">
             <span className="eyebrow" style={{ color: '#7FD1E3' }}>Pilots Sales Enterprise</span>
