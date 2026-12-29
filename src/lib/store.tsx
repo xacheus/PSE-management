@@ -2,8 +2,8 @@
 //
 // Backend selection:
 //  • Firebase configured (.env.local)  → Firebase Auth + Cloud Firestore.
-//  • Otherwise                         → Local demo mode (browser storage),
-//    clearly labelled in the UI. Production must use Firebase mode.
+//  • Otherwise                         → Firebase is required; no fallback database.
+//    Authentication and writes are disabled until the backend is available.
 //
 // Role model (enforced in Firestore rules + this store):
 //  • Every new registration receives role "user".
@@ -16,9 +16,9 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
+  useEffect,
   useState,
   type ReactNode,
 } from 'react';
@@ -49,7 +49,7 @@ import {
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { initializeApp, getApps } from 'firebase/app';
 import { getFirestoreDb, getFirebaseAuth, isFirebaseConfigured, firebaseConfig } from './firebase';
-import { DEFAULT_SETTINGS, seedAnnouncements, seedBusinesses, seedServices } from './seed';
+
 import { uid } from './format';
 import type {
   Announcement,
@@ -68,9 +68,16 @@ import type {
   UserProfile,
 } from './types';
 
-export type BackendMode = 'firebase' | 'local';
+// Only UI display defaults; these are not persisted as business records.
+// Firestore settings override these values for connected users.
+export const DEFAULT_SETTINGS: PlatformSettings = {
+  platformName: 'PSE Businesses',
+  tagline: 'Pilots Sales Enterprise',
+  supportEmail: '',
+  currency: 'ZMW',
+};
 
-export interface LocalDb {
+export interface AppData {
   businesses: Business[];
   services: Service[];
   transactions: Transaction[];
@@ -83,83 +90,6 @@ export interface LocalDb {
   auditLogs: AuditLog[];
   users: UserProfile[];
   settings: PlatformSettings;
-}
-
-interface LocalAuthUser extends UserProfile {
-  passwordHash: string; // demo mode only — see FIREBASE_SETUP.md
-}
-
-const DB_KEY = 'pse_db_v1';
-const AUTH_USERS_KEY = 'pse_auth_users_v1';
-const SESSION_KEY = 'pse_session_v1';
-
-export const DEMO_ADMIN = { email: 'admin@psebusinesses.com', password: 'Admin@123' };
-
-function hashPwLocalDemo(pw: string): string {
-  // Local demo mode only. Real password security is provided by Firebase Auth.
-  return btoa(unescape(encodeURIComponent(pw)));
-}
-
-function freshLocalDb(): LocalDb {
-  const businesses = seedBusinesses();
-  return {
-    businesses,
-    services: seedServices(businesses),
-    transactions: [],
-    subscriptions: [],
-    investments: [],
-    customers: [],
-    announcements: seedAnnouncements(),
-    messages: [],
-    notifications: [],
-    auditLogs: [],
-    users: [],
-    settings: { ...DEFAULT_SETTINGS },
-  };
-}
-
-function loadLocalDb(): { db: LocalDb; authUsers: LocalAuthUser[] } {
-  try {
-    const rawDb = localStorage.getItem(DB_KEY);
-    const rawAuth = localStorage.getItem(AUTH_USERS_KEY);
-    if (rawDb && rawAuth) {
-      const db = JSON.parse(rawDb) as LocalDb;
-      const authUsers = JSON.parse(rawAuth) as LocalAuthUser[];
-      if (Array.isArray(db.businesses) && Array.isArray(authUsers)) {
-        return { db: { ...freshLocalDb(), ...db, settings: { ...DEFAULT_SETTINGS, ...(db.settings || {}) } }, authUsers };
-      }
-    }
-  } catch {
-    /* fall through to seed */
-  }
-  const db = freshLocalDb();
-  const admin: LocalAuthUser = {
-    id: uid(),
-    email: DEMO_ADMIN.email,
-    displayName: 'PSE Administrator',
-    role: 'admin',
-    passwordHash: hashPwLocalDemo(DEMO_ADMIN.password),
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date().toISOString(),
-  };
-  db.users = [stripPassword(admin)];
-  const authUsers = [admin];
-  persistLocal(db, authUsers);
-  return { db, authUsers };
-}
-
-function stripPassword(u: LocalAuthUser): UserProfile {
-  const { passwordHash: _pw, ...profile } = u;
-  return profile;
-}
-
-function persistLocal(db: LocalDb, authUsers: LocalAuthUser[]) {
-  try {
-    localStorage.setItem(DB_KEY, JSON.stringify(db));
-    localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(authUsers));
-  } catch {
-    /* storage full/unavailable — demo mode degrades gracefully */
-  }
 }
 
 function friendlyAuthError(err: unknown): string {
@@ -199,13 +129,13 @@ export interface ToastItem {
 }
 
 interface PSEContextValue {
-  mode: BackendMode;
+  mode: 'firebase';
   firebaseConfigured: boolean;
   projectId: string;
   user: UserProfile | null;
   authLoading: boolean;
   isAdmin: boolean;
-  db: LocalDb;
+  db: AppData;
 
   login: (email: string, password: string) => Promise<UserProfile>;
   register: (displayName: string, email: string, password: string) => Promise<UserProfile>;
@@ -223,8 +153,6 @@ interface PSEContextValue {
 
   submitContactMessage: (data: { name: string; email: string; subject: string; body: string }) => Promise<void>;
   updateSettings: (patch: Partial<PlatformSettings>) => Promise<void>;
-  seedPortfolio: () => Promise<void>;
-  resetLocalDemoData: () => void;
   pingBackend: () => Promise<{ ok: boolean; latencyMs: number; detail: string }>;
 
   toasts: ToastItem[];
@@ -240,23 +168,6 @@ export function usePSE(): PSEContextValue {
   return ctx;
 }
 
-function emptyDb(): LocalDb {
-  return {
-    businesses: [],
-    services: [],
-    transactions: [],
-    subscriptions: [],
-    investments: [],
-    customers: [],
-    announcements: [],
-    messages: [],
-    notifications: [],
-    auditLogs: [],
-    users: [],
-    settings: { ...DEFAULT_SETTINGS },
-  };
-}
-
 function sanitize(data: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(data)) {
@@ -268,20 +179,20 @@ function sanitize(data: Record<string, unknown>): Record<string, unknown> {
 export function PSEProvider({ children }: { children: ReactNode }) {
   const firestore = useMemo(() => getFirestoreDb(), []);
   const firebaseAuth = useMemo(() => getFirebaseAuth(), []);
-  const mode: BackendMode = isFirebaseConfigured && firestore && firebaseAuth ? 'firebase' : 'local';
+  const firebaseReady = Boolean(isFirebaseConfigured && firestore && firebaseAuth);
+  const mode = 'firebase' as const;
 
-  const [db, setDb] = useState<LocalDb>(() => (mode === 'local' ? loadLocalDb().db : emptyDb()));
-  const [authUsers, setAuthUsers] = useState<LocalAuthUser[]>(() =>
-    mode === 'local' ? loadLocalDb().authUsers : [],
-  );
+  const [db, setDb] = useState<AppData>({
+    businesses: [], services: [], transactions: [], subscriptions: [], investments: [],
+    customers: [], announcements: [], messages: [], notifications: [], auditLogs: [], users: [],
+    settings: { ...DEFAULT_SETTINGS },
+  });
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const dbRef = useRef(db);
   dbRef.current = db;
-  const authUsersRef = useRef(authUsers);
-  authUsersRef.current = authUsers;
   const userRef = useRef(user);
   userRef.current = user;
 
@@ -295,28 +206,11 @@ export function PSEProvider({ children }: { children: ReactNode }) {
     setToasts((t) => t.filter((x) => x.id !== id));
   }, []);
 
-  // Persist local-mode state whenever it changes.
-  useEffect(() => {
-    if (mode === 'local') persistLocal(db, authUsers);
-  }, [mode, db, authUsers]);
-
   // -------------------------------------------------------------------------
   // Generic repository operations
   // -------------------------------------------------------------------------
   const createDoc = useCallback(
     async (coll: CollectionName, data: Record<string, unknown>): Promise<string> => {
-      if (mode === 'local') {
-        const id = uid();
-        const item = { ...data, id } as unknown as Record<string, unknown>;
-        setDb((prev) => {
-          const next = { ...prev };
-          const list = [...(next[coll] as unknown[])];
-          list.unshift(item);
-          (next as unknown as Record<string, unknown[]>)[coll] = list;
-          return next;
-        });
-        return id;
-      }
       if (!firestore) throw new Error('Firestore is not available.');
       const ref = await addDoc(collection(firestore, coll), sanitize(data));
       return ref.id;
@@ -326,21 +220,6 @@ export function PSEProvider({ children }: { children: ReactNode }) {
 
   const updateDocById = useCallback(
     async (coll: CollectionName, id: string, patch: Record<string, unknown>) => {
-      if (mode === 'local') {
-        setDb((prev) => {
-          const next = { ...prev };
-          const list = (next[coll] as unknown as Array<Record<string, unknown>>).map((row) =>
-            row.id === id ? { ...row, ...patch } : row,
-          );
-          (next as unknown as Record<string, unknown[]>)[coll] = list;
-          // Keep the mirrored local auth-user list in sync for profiles.
-          if (coll === 'users') {
-            setAuthUsers((us) => us.map((u) => (u.id === id ? { ...u, ...patch } : u)));
-          }
-          return next;
-        });
-        return;
-      }
       if (!firestore) throw new Error('Firestore is not available.');
       await updateDoc(doc(firestore, coll, id), sanitize(patch));
     },
@@ -349,15 +228,6 @@ export function PSEProvider({ children }: { children: ReactNode }) {
 
   const deleteDocById = useCallback(
     async (coll: CollectionName, id: string) => {
-      if (mode === 'local') {
-        setDb((prev) => {
-          const next = { ...prev };
-          const list = (next[coll] as unknown as Array<Record<string, unknown>>).filter((row) => row.id !== id);
-          (next as unknown as Record<string, unknown[]>)[coll] = list;
-          return next;
-        });
-        return;
-      }
       if (!firestore) throw new Error('Firestore is not available.');
       await deleteDoc(doc(firestore, coll, id));
     },
@@ -375,13 +245,9 @@ export function PSEProvider({ children }: { children: ReactNode }) {
         createdAt: new Date().toISOString(),
       };
       try {
-        if (mode === 'local') {
-          setDb((prev) => ({ ...prev, auditLogs: [{ ...entry, id: uid() }, ...prev.auditLogs] }));
-        } else if (firestore) {
-          await addDoc(collection(firestore, 'auditLogs'), entry);
-        }
+        if (firestore) await addDoc(collection(firestore, 'auditLogs'), entry);
       } catch {
-        /* audit failures must never break the underlying action */
+        /* Avoid replacing the underlying action error with an audit error. */
       }
     },
     [mode, firestore],
@@ -393,19 +259,7 @@ export function PSEProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (email: string, password: string): Promise<UserProfile> => {
       const cleanEmail = email.trim().toLowerCase();
-      if (mode === 'local') {
-        const found = authUsersRef.current.find((u) => u.email.toLowerCase() === cleanEmail);
-        if (!found) throw new Error('No account exists for that email address.');
-        if (found.passwordHash !== hashPwLocalDemo(password)) throw new Error('Incorrect password. Please try again.');
-        if (found.suspended) throw new Error('This account has been suspended. Contact a PSE administrator.');
-        const updated: LocalAuthUser = { ...found, lastLoginAt: new Date().toISOString() };
-        setAuthUsers((us) => us.map((u) => (u.id === found.id ? updated : u)));
-        setDb((prev) => ({ ...prev, users: prev.users.map((u) => (u.id === found.id ? stripPassword(updated) : u)) }));
-        sessionStorage.setItem(SESSION_KEY, found.email);
-        setUser(stripPassword(updated));
-        return stripPassword(updated);
-      }
-      if (!firebaseAuth || !firestore) throw new Error('Firebase is not configured.');
+      if (!firebaseAuth || !firestore) throw new Error('Firebase Authentication and Firestore must be configured to continue.');
       let cred;
       try {
         cred = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, password);
@@ -444,25 +298,7 @@ export function PSEProvider({ children }: { children: ReactNode }) {
     async (displayName: string, email: string, password: string): Promise<UserProfile> => {
       const cleanEmail = email.trim().toLowerCase();
       const name = displayName.trim();
-      if (mode === 'local') {
-        if (authUsersRef.current.some((u) => u.email.toLowerCase() === cleanEmail)) {
-          throw new Error('An account with that email already exists. Try signing in instead.');
-        }
-        const profile: LocalAuthUser = {
-          id: uid(),
-          email: cleanEmail,
-          displayName: name,
-          role: 'user', // every registration starts as a plain user
-          passwordHash: hashPwLocalDemo(password),
-          createdAt: new Date().toISOString(),
-        };
-        setAuthUsers((us) => [...us, profile]);
-        setDb((prev) => ({ ...prev, users: [...prev.users, stripPassword(profile)] }));
-        sessionStorage.setItem(SESSION_KEY, cleanEmail);
-        setUser(stripPassword(profile));
-        return stripPassword(profile);
-      }
-      if (!firebaseAuth || !firestore) throw new Error('Firebase is not configured.');
+      if (!firebaseAuth || !firestore) throw new Error('Firebase Authentication and Firestore must be configured to continue.');
       let cred;
       try {
         cred = await createUserWithEmailAndPassword(firebaseAuth, cleanEmail, password);
@@ -485,26 +321,15 @@ export function PSEProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    if (mode === 'local') {
-      sessionStorage.removeItem(SESSION_KEY);
-      setUser(null);
-      return;
-    }
     if (firebaseAuth) await signOut(firebaseAuth);
     setUser(null);
-  }, [mode, firebaseAuth]);
+  }, [firebaseAuth]);
 
   const updateMyProfile = useCallback(
     async (displayName: string) => {
       const current = userRef.current;
       if (!current) throw new Error('You must be signed in.');
-      if (mode === 'local') {
-        setAuthUsers((us) => us.map((u) => (u.id === current.id ? { ...u, displayName } : u)));
-        setDb((prev) => ({
-          ...prev,
-          users: prev.users.map((u) => (u.id === current.id ? { ...u, displayName } : u)),
-        }));
-      } else if (firestore && firebaseAuth?.currentUser) {
+      if (firestore && firebaseAuth?.currentUser) {
         await updateDoc(doc(firestore, 'users', current.id), { displayName });
         await updateProfile(firebaseAuth.currentUser, { displayName }).catch(() => undefined);
       }
@@ -517,12 +342,6 @@ export function PSEProvider({ children }: { children: ReactNode }) {
     async (newPassword: string) => {
       const current = userRef.current;
       if (!current) throw new Error('You must be signed in.');
-      if (mode === 'local') {
-        setAuthUsers((us) =>
-          us.map((u) => (u.id === current.id ? { ...u, passwordHash: hashPwLocalDemo(newPassword) } : u)),
-        );
-        return;
-      }
       if (!firebaseAuth?.currentUser) throw new Error('Session expired. Please sign in again.');
       try {
         await updatePassword(firebaseAuth.currentUser, newPassword);
@@ -552,7 +371,7 @@ export function PSEProvider({ children }: { children: ReactNode }) {
       const target = dbRef.current.users.find((u) => u.id === targetUserId);
       const targetEmail = target?.email || targetUserId;
 
-      if (mode === 'firebase' && firestore) {
+      if (firestore) {
         // Preferred path: the secure Cloud Function verifies the caller is an
         // admin, checks the self-promotion guard, writes the role and syncs
         // the custom claim. If functions are not deployed yet, fall back to a
@@ -593,95 +412,28 @@ export function PSEProvider({ children }: { children: ReactNode }) {
   );
 
   // -------------------------------------------------------------------------
-  // Public contact form + settings + seeding
+  // Public contact form + settings
   // -------------------------------------------------------------------------
   const submitContactMessage = useCallback(
     async (data: { name: string; email: string; subject: string; body: string }) => {
       const entry = { ...data, read: false, createdAt: new Date().toISOString() };
       await createDoc('messages', entry as unknown as Record<string, unknown>);
-      if (mode === 'local') {
-        setDb((prev) => ({
-          ...prev,
-          notifications: [
-            {
-              id: uid(),
-              title: 'New contact message',
-              body: `${data.name} — ${data.subject}`,
-              kind: 'message',
-              read: false,
-              createdAt: new Date().toISOString(),
-            },
-            ...prev.notifications,
-          ],
-        }));
-      }
       // In Firebase mode the `onMessageCreated` Cloud Function creates the
       // admin notification (see functions/src/index.js).
     },
-    [createDoc, mode],
+    [createDoc],
   );
 
   const updateSettings = useCallback(
     async (patch: Partial<PlatformSettings>) => {
-      if (mode === 'local') {
-        setDb((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
-        return;
-      }
       if (!firestore) throw new Error('Firestore is not available.');
       await setDoc(doc(firestore, 'settings', 'main'), patch, { merge: true });
     },
     [mode, firestore],
   );
 
-  const seedPortfolio = useCallback(async () => {
-    if (dbRef.current.businesses.length > 0) return;
-    const businesses = seedBusinesses();
-    if (mode === 'local') {
-      setDb((prev) => ({
-        ...prev,
-        businesses,
-        services: seedServices(businesses),
-        announcements: prev.announcements.length ? prev.announcements : seedAnnouncements(),
-      }));
-      return;
-    }
-    if (!firestore) throw new Error('Firestore is not available.');
-    for (const b of businesses) {
-      await setDoc(doc(firestore, 'businesses', b.id), b);
-    }
-    for (const s of seedServices(businesses)) {
-      await setDoc(doc(firestore, 'services', s.id), s);
-    }
-    for (const a of seedAnnouncements()) {
-      await setDoc(doc(firestore, 'announcements', a.id), a);
-    }
-    await setDoc(doc(firestore, 'settings', 'main'), { ...DEFAULT_SETTINGS }, { merge: true });
-  }, [mode, firestore]);
-
-  const resetLocalDemoData = useCallback(() => {
-    if (mode !== 'local') return;
-    localStorage.removeItem(DB_KEY);
-    localStorage.removeItem(AUTH_USERS_KEY);
-    sessionStorage.removeItem(SESSION_KEY);
-    window.location.reload();
-  }, [mode]);
-
   const pingBackend = useCallback(async () => {
     const start = performance.now();
-    if (mode === 'local') {
-      await new Promise((r) => setTimeout(r, 5));
-      let size = 0;
-      try {
-        size = (localStorage.getItem(DB_KEY)?.length || 0) + (localStorage.getItem(AUTH_USERS_KEY)?.length || 0);
-      } catch {
-        size = 0;
-      }
-      return {
-        ok: true,
-        latencyMs: Math.round(performance.now() - start),
-        detail: `Browser storage in use (~${(size / 1024).toFixed(1)} KB). Connect Firebase for cloud sync.`,
-      };
-    }
     if (!firestore) return { ok: false, latencyMs: 0, detail: 'Firestore unavailable.' };
     try {
       await getDocs(query(collection(firestore, 'businesses'), limit(1)));
@@ -693,22 +445,12 @@ export function PSEProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       return { ok: false, latencyMs: Math.round(performance.now() - start), detail: friendlyAuthError(err) };
     }
-  }, [mode, firestore]);
+  }, [firestore]);
 
   // -------------------------------------------------------------------------
   // Session restore / live subscriptions
   // -------------------------------------------------------------------------
   useEffect(() => {
-    if (mode === 'local') {
-      const email = sessionStorage.getItem(SESSION_KEY);
-      if (email) {
-        const found = authUsersRef.current.find((u) => u.email.toLowerCase() === email.toLowerCase());
-        if (found && !found.suspended) setUser(stripPassword(found));
-      }
-      setAuthLoading(false);
-      return;
-    }
-
     if (!firebaseAuth || !firestore) {
       setAuthLoading(false);
       return;
@@ -751,7 +493,7 @@ export function PSEProvider({ children }: { children: ReactNode }) {
   // Firestore data subscriptions. Public collections always; the rest only
   // for admins (non-admins are denied by security rules anyway).
   useEffect(() => {
-    if (mode !== 'firebase' || !firestore) return;
+    if (!firebaseReady || !firestore) return;
     const isAdminUser = user?.role === 'admin';
     const collectionsToLoad: CollectionName[] = isAdminUser
       ? [...DATA_COLLECTIONS, 'users']
@@ -802,12 +544,12 @@ export function PSEProvider({ children }: { children: ReactNode }) {
     unsubs.push(unsubSettings);
 
     return () => unsubs.forEach((u) => u());
-  }, [mode, firestore, user?.role]);
+  }, [firebaseReady, firestore, user?.role]);
 
   // -------------------------------------------------------------------------
   const value: PSEContextValue = {
     mode,
-    firebaseConfigured: isFirebaseConfigured,
+    firebaseConfigured: firebaseReady,
     projectId: firebaseConfig.projectId,
     user,
     authLoading,
@@ -826,8 +568,6 @@ export function PSEProvider({ children }: { children: ReactNode }) {
     setUserSuspended,
     submitContactMessage,
     updateSettings,
-    seedPortfolio,
-    resetLocalDemoData,
     pingBackend,
     toasts,
     toast,

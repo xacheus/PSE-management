@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Info, LockKeyhole, LogOut, X, XCircle } from 'lucide-react';
 import { PSEProvider, usePSE } from './lib/store';
+import FirebaseRequired from './components/FirebaseRequired';
 import PublicLayout from './components/PublicLayout';
 const DashboardLayout = lazy(() => import('./components/DashboardLayout'));
 import { Spinner } from './components/ui';
@@ -66,10 +67,11 @@ function Toasts() {
 }
 
 function AdminGuard({ children }: { children: ReactNode }) {
-  const { user, authLoading, isAdmin, logout } = usePSE();
+  const { user, authLoading, isAdmin, firebaseConfigured, logout } = usePSE();
   const navigate = useNavigate();
 
   if (authLoading) return <Spinner />;
+  if (!firebaseConfigured) return <FirebaseRequired />;
   if (!user) return <Navigate to="/login" replace />;
 
   if (!isAdmin) {

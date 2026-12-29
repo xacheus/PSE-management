@@ -1,20 +1,14 @@
 # Connecting PSE Businesses to Firebase
 
-PSE Businesses runs in two modes:
+PSE Businesses uses Firebase Authentication and Cloud Firestore for all accounts and business records.
+There is no browser-storage fallback and no built-in administrator account. Missing or incomplete configuration
+disables sign-in, contact submissions and database operations. No sample businesses, announcements or financial
+records are created automatically.
 
-| Mode | When | Data |
-| --- | --- | --- |
-| **Local demo mode** | No Firebase config in `.env.local` | Stored only in the current browser (`localStorage`). Clearly labelled in the dashboard. For preview/evaluation only. |
-| **Firebase mode (production)** | `VITE_FIREBASE_*` values present at build time | Firebase Authentication + Cloud Firestore, protected by `firestore.rules`. |
-
-> **Never launch production in local demo mode.** Demo accounts and data exist only in one browser,
-> and the demo administrator shortcut (see below) must never be reachable by real users.
-
-> **Current status:** the Firebase project **`pse-management`** is created and its web config is
-> connected via `.env.local` (gitignored — set the same values as environment variables on any other
-> host). Remaining go-live steps: enable Email/Password authentication, create the Firestore database
-> if needed, deploy `firestore.rules`, bootstrap the first administrator, then seed the founding
-> portfolio from the dashboard. Until those are done, previews may show friendly empty states.
+> Configure the six `VITE_FIREBASE_*` values from your Firebase web application in `.env.local`, then deploy
+> `firestore.rules`, bootstrap the first administrator and add your real business records. Configuration presence
+> alone does not verify that Firestore is reachable or that the security rules are deployed. Use
+> **Dashboard → Firebase integrations → Test connection** to check connectivity.
 
 ---
 
@@ -35,7 +29,7 @@ PSE Businesses runs in two modes:
 
 1. **Build → Firestore Database → Create database** → choose *production mode* (you will deploy the
    rules from this repo in step 5).
-2. No collections need to be created by hand. The app creates documents in:
+2. Firestore creates collections when the app first writes records to:
    `businesses`, `services`, `transactions`, `subscriptions`, `investments`, `customers`,
    `announcements`, `messages`, `notifications`, `auditLogs`, `users`, and `settings/main`.
 
@@ -107,13 +101,12 @@ There is intentionally **no default admin password in production**:
 From then on, all promotions happen in **Dashboard → User management**, are confirmation-gated, and
 are written to the audit log.
 
-## 8. Seed the founding portfolio
+## 8. Add real business records
 
-With Firebase connected and signed in as an admin, open
-**Dashboard → Businesses → “Add founding portfolio”** (or Dashboard → Firebase integrations).
-This writes Xacheus, SeedwelHub, CMT and AI Secretary, starter services, the welcome announcement
-and default settings. Financial collections start **empty by design** — records are added as real
-business activity occurs.
+With Firebase connected and signed in as an admin, use **Dashboard → Businesses** and
+**Dashboard → Services** to add verified business information and image URLs. No sample records or
+welcome announcements are generated automatically. Add real announcements, financial records and
+customer details from their respective dashboard pages.
 
 ## 9. Deploy the website
 
@@ -154,19 +147,11 @@ Authentication → Settings → Authorized domains.
 
 - **“Missing or insufficient permissions” in the dashboard** — you are not an admin yet (see step 7),
   or rules were never deployed (step 5). Check the document `users/{your-uid}` has `role: "admin"`.
-- **App still says “Local demo mode”** — `.env.local` is missing/incomplete or the dev server/host was
-  built before the values were set. Restart/rebuild after editing env vars.
+- **Authentication and database operations are unavailable** — `.env.local` is missing/incomplete or the
+  dev server/host was built before the values were set. Complete the six configuration values and
+  restart/rebuild. A Firebase-required message means backend access is disabled.
 - **Role changed but access didn't update** — the app listens to the profile document, so it should be
   instant. If you rely on custom claims elsewhere, the user must refresh their ID token (sign out/in,
   or `getIdToken(true)` in your code).
 - **Contact messages arrive but no notification appears** — deploy `functions` (step 6). Messages
   themselves are always saved and visible under Customers → Messages.
-
-## Local demo mode reference
-
-With no Firebase config, the app seeds a demo administrator for evaluation:
-
-- Email: `admin@psebusinesses.com` · Password: `Admin@123`
-
-This exists **only** in browser storage on that one device and is removed automatically once a real
-Firebase config is provided. Never use these credentials for anything real.
