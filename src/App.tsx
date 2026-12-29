@@ -1,38 +1,38 @@
-import { useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Info, LockKeyhole, LogOut, X, XCircle } from 'lucide-react';
 import { PSEProvider, usePSE } from './lib/store';
 import PublicLayout from './components/PublicLayout';
-import DashboardLayout from './components/DashboardLayout';
+const DashboardLayout = lazy(() => import('./components/DashboardLayout'));
 import { Spinner } from './components/ui';
 
-/* Public pages */
+/* Public pages — Home stays eager (landing route); the rest load on demand */
 import Home from './pages/public/Home';
-import About from './pages/public/About';
-import Businesses from './pages/public/Businesses';
-import BusinessDetail from './pages/public/BusinessDetail';
-import Services from './pages/public/Services';
-import Announcements from './pages/public/Announcements';
-import Contact from './pages/public/Contact';
-import Login from './pages/public/Login';
-import Register from './pages/public/Register';
+const About = lazy(() => import('./pages/public/About'));
+const Businesses = lazy(() => import('./pages/public/Businesses'));
+const BusinessDetail = lazy(() => import('./pages/public/BusinessDetail'));
+const Services = lazy(() => import('./pages/public/Services'));
+const Announcements = lazy(() => import('./pages/public/Announcements'));
+const Contact = lazy(() => import('./pages/public/Contact'));
+const Login = lazy(() => import('./pages/public/Login'));
+const Register = lazy(() => import('./pages/public/Register'));
 
-/* Dashboard pages */
-import Overview from './pages/dashboard/Overview';
-import BusinessesPage from './pages/dashboard/BusinessesPage';
-import ServicesPage from './pages/dashboard/ServicesPage';
-import FinancePage from './pages/dashboard/FinancePage';
-import SubscriptionsPage from './pages/dashboard/SubscriptionsPage';
-import InvestmentsPage from './pages/dashboard/InvestmentsPage';
-import CustomersPage from './pages/dashboard/CustomersPage';
-import AnnouncementsPage from './pages/dashboard/AnnouncementsPage';
-import UsersPage from './pages/dashboard/UsersPage';
-import NotificationsPage from './pages/dashboard/NotificationsPage';
-import AuditLogsPage from './pages/dashboard/AuditLogsPage';
-import ReportsPage from './pages/dashboard/ReportsPage';
-import MonitoringPage from './pages/dashboard/MonitoringPage';
-import IntegrationsPage from './pages/dashboard/IntegrationsPage';
-import SettingsPage from './pages/dashboard/SettingsPage';
+/* Dashboard pages — lazy, so Recharts + admin code never blocks first load */
+const Overview = lazy(() => import('./pages/dashboard/Overview'));
+const BusinessesPage = lazy(() => import('./pages/dashboard/BusinessesPage'));
+const ServicesPage = lazy(() => import('./pages/dashboard/ServicesPage'));
+const FinancePage = lazy(() => import('./pages/dashboard/FinancePage'));
+const SubscriptionsPage = lazy(() => import('./pages/dashboard/SubscriptionsPage'));
+const InvestmentsPage = lazy(() => import('./pages/dashboard/InvestmentsPage'));
+const CustomersPage = lazy(() => import('./pages/dashboard/CustomersPage'));
+const AnnouncementsPage = lazy(() => import('./pages/dashboard/AnnouncementsPage'));
+const UsersPage = lazy(() => import('./pages/dashboard/UsersPage'));
+const NotificationsPage = lazy(() => import('./pages/dashboard/NotificationsPage'));
+const AuditLogsPage = lazy(() => import('./pages/dashboard/AuditLogsPage'));
+const ReportsPage = lazy(() => import('./pages/dashboard/ReportsPage'));
+const MonitoringPage = lazy(() => import('./pages/dashboard/MonitoringPage'));
+const IntegrationsPage = lazy(() => import('./pages/dashboard/IntegrationsPage'));
+const SettingsPage = lazy(() => import('./pages/dashboard/SettingsPage'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -117,6 +117,7 @@ export default function App() {
     <PSEProvider>
       <ScrollToTop />
       <Toasts />
+      <Suspense fallback={<div className="container"><Spinner /></div>}>
       <Routes>
         <Route element={<PublicLayout />}>
           <Route index element={<Home />} />
@@ -157,6 +158,7 @@ export default function App() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </PSEProvider>
   );
 }
