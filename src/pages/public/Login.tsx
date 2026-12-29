@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, KeyRound, LockKeyhole, LogIn } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, LogIn } from 'lucide-react';
 import { DEMO_ADMIN, usePSE } from '../../lib/store';
 import { TextField } from '../../components/ui';
 
@@ -42,9 +42,7 @@ export default function Login() {
   return (
     <div className="auth-shell">
       <div className="auth-card page-transition">
-        <span className="icon-tile red" style={{ marginBottom: 18 }}>
-          <LockKeyhole size={24} />
-        </span>
+        <img src="/images/logo.png" alt="PSE Businesses logo" className="auth-logo" />
         <h1>Sign in to PSE Businesses</h1>
         <p className="muted mb-24">
           Customers sign in here for their account. Authorised administrators use the same sign-in to reach

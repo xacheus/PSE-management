@@ -36,7 +36,7 @@ export default function Contact() {
       <section className="page-hero">
         <div className="container">
           <div className="page-hero-inner">
-            <span className="eyebrow" style={{ color: '#ff7b7b' }}>Contact</span>
+            <span className="eyebrow" style={{ color: '#7FD1E3' }}>Contact</span>
             <h1>Talk to PSE Businesses</h1>
             <p>Questions about Xacheus, SeedwelHub, CMT delivery or AI Secretary? Send a message and we will route it to the right team.</p>
           </div>
@@ -47,7 +47,7 @@ export default function Contact() {
         <div className="container two-col" style={{ alignItems: 'start' }}>
           <Reveal>
             <div className="contact-card">
-              <span className="icon-tile red" style={{ margin: 0 }}><Mail size={22} /></span>
+              <span className="icon-tile brand" style={{ margin: 0 }}><Mail size={22} /></span>
               <div>
                 <h3 style={{ fontSize: '1.02rem' }}>Email us</h3>
                 <p className="muted mb-0">

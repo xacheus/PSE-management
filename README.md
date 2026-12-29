@@ -5,9 +5,9 @@ website presenting the PSE portfolio, plus a private, administrator-only managem
 businesses, services, finances, customers, subscriptions, investments, users, reports and system
 monitoring — backed by **Firebase Authentication + Cloud Firestore**.
 
-> **Branding status:** the official logo and detailed branding arrive in a later phase. The site
-> currently uses a clean temporary text-based identity in the official black `#171717`, red
-> `#D62828`, white `#FFFFFF` and light-grey `#F4F4F4` design system.
+> **Branding:** the official PSE logo (deep-teal knot mark) is integrated in the header, footer,
+> dashboard sidebar, sign-in pages and favicon. Palette: logo teal `#358192`, black `#171717`,
+> white `#FFFFFF`, light grey `#F4F4F4` (red is retained only for destructive/error states).
 
 ## Portfolio
 
@@ -108,5 +108,5 @@ docs/          FIREBASE_SETUP.md
 
 ## Roadmap note
 
-Official logo and detailed branding will be introduced in a later development phase; photography in
-`public/images/` is temporary placeholder imagery to be replaced with licensed brand assets.
+The official logo is integrated site-wide. Photography in `public/images/` (other than the logo)
+is temporary placeholder imagery to be replaced with licensed brand assets over time.

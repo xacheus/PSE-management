@@ -115,11 +115,14 @@ export default function DashboardLayout() {
       <aside className={`sidebar ${sideOpen ? 'open' : ''}`} aria-label="Dashboard navigation">
         <div className="sidebar-brand">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <div>
-              <div className="pse">
-                PSE<span> Businesses</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
+              <img src="/images/logo-transparent.png" alt="" className="brand-logo sm" />
+              <div>
+                <div className="pse">
+                  PSE<span> Businesses</span>
+                </div>
+                <div className="sub">Pilots Sales Enterprise</div>
               </div>
-              <div className="sub">Pilots Sales Enterprise</div>
             </div>
             <button
               type="button"
@@ -214,7 +217,7 @@ export default function DashboardLayout() {
                   position: 'absolute',
                   marginLeft: 22,
                   marginTop: -22,
-                  background: '#D62828',
+                  background: 'var(--brand)',
                   color: '#fff',
                   borderRadius: 999,
                   fontSize: '0.65rem',

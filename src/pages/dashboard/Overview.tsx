@@ -28,7 +28,7 @@ import { usePSE } from '../../lib/store';
 import { fmtDateTime, fmtMoney, fmtMonth } from '../../lib/format';
 import { EmptyState, TxnTypeBadge } from '../../components/ui';
 
-const PIE_COLORS = ['#171717', '#D62828', '#6b6b6b', '#c9c9c9', '#8f1d1d', '#444444'];
+const PIE_COLORS = ['#171717', '#358192', '#6b6b6b', '#c9c9c9', '#28626F', '#444444'];
 
 function monthKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -214,7 +214,7 @@ export default function Overview() {
                   <CartesianGrid strokeDasharray="3 3" stroke="#eee" vertical={false} />
                   <XAxis dataKey="label" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => `${v}`} width={56} />
-                  <Tooltip content={moneyTip} cursor={{ fill: 'rgba(214,40,40,0.05)' }} />
+                  <Tooltip content={moneyTip} cursor={{ fill: 'rgba(53,130,146,0.06)' }} />
                   <Legend />
                   <Bar dataKey="revenue" name="Revenue" fill="#171717" radius={[6, 6, 0, 0]} />
                   <Bar dataKey="expenses" name="Expenses" fill="#D62828" radius={[6, 6, 0, 0]} />
