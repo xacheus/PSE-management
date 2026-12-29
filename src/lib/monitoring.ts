@@ -215,6 +215,28 @@ function canUseSnapshot(err: unknown): boolean {
   return true;
 }
 
+/**
+ * Bare code words / SDK boilerplate carry no diagnosis. Anything else the
+ * server sent is a complete sentence it chose for the administrator (every
+ * message the monitoring functions throw ends with sentence punctuation);
+ * showing it is what makes a failed refresh actionable instead of leaving
+ * "may be restarting" guesswork.
+ */
+const ERROR_BOILERPLATE = new Set([
+  'internal',
+  'internal error',
+  'unknown',
+  'unavailable',
+  'not-found',
+  'not found',
+  'function not found',
+  'deadline-exceeded',
+  'deadline exceeded',
+  'network error',
+  'failed to fetch',
+  'error',
+]);
+
 function friendlyError(err: unknown): string {
   const raw = errorMessage(err);
   // Callable errors arrive prefixed with their code ("functions/internal: …");
@@ -223,31 +245,24 @@ function friendlyError(err: unknown): string {
   const cleaned = raw.replace(/^[a-z][a-z0-9_-]*\/[a-z0-9_-]+:\s*/i, '').trim();
   const normalized = cleaned.toLowerCase();
   if (cleaned === UNAVAILABLE) return UNAVAILABLE;
-  // Well-known callable failure codes map to their own actionable message,
-  // regardless of the wording the SDK attached. Checking the code first means
-  // "functions/not-found: Function not found" still reports the deployment
-  // problem rather than a bare sentence.
+  const code = errorCode(err);
+
+  const isSentByServer = Boolean(cleaned) && !ERROR_BOILERPLATE.has(normalized) && /[.!?]$/.test(cleaned);
+  if (isSentByServer) return cleaned;
+
+  // No usable detail from the server — map the failure code instead:
   //   • not-found              → the callable does not exist in the region/
   //                              project the browser is calling (not deployed,
   //                              or wrong region/project)
   //   • unavailable/internal/
   //     deadline-exceeded      → the function exists but did not answer
   //   • network error / failed to fetch → the request never reached the service
-  const code = errorCode(err);
   if (code.includes('not-found')) return FUNCTIONS_NOT_DEPLOYED;
   if (code.includes('unavailable') || code.includes('internal') || code.includes('deadline')) {
     return FUNCTIONS_DOWN;
   }
   if (normalized === 'network error' || normalized === 'failed to fetch') return FUNCTIONS_NETWORK;
-  if (!cleaned || ['internal', 'unknown', 'not-found', 'unavailable', 'network error', 'failed to fetch'].includes(normalized)) {
-    // The SDK produced only a bare code word with no usable detail: one
-    // honest message for the remaining cases.
-    return FUNCTION_UNAVAILABLE;
-  }
-  // The server sent a real, human sentence (including its safe internal-error
-  // message). Show it rather than masking diagnosable failures behind the
-  // generic deployment message.
-  return cleaned;
+  return FUNCTION_UNAVAILABLE;
 }
 
 /**
@@ -351,10 +366,22 @@ async function writeExchangeRatesSnapshot(
   return { ok: true, rates, updatedAt: asOf };
 }
 
+/**
+ * Per-callable client timeouts (ms). The SDK default is 70s and the server
+ * default timeout is 60s, but a Refresh runs a full business sync — the
+ * scheduled job gets 540s for the same work and monitoringSyncNow is now
+ * pinned to 300s server-side. The browser must wait at least as long,
+ * otherwise it aborts with deadline-exceeded while the server is still
+ * working (the old "temporarily unavailable" failure).
+ */
+export const SYNC_CALL_TIMEOUT_MS = 330_000;
+export const FINANCE_CALL_TIMEOUT_MS = 130_000;
+
 async function call<T>(
   name: string,
   payload: Record<string, unknown>,
   snapshot?: (h: FirebaseHandles) => Promise<T>,
+  options?: { timeoutMs?: number },
 ): Promise<T> {
   let failure: unknown;
   try {
@@ -370,7 +397,11 @@ async function call<T>(
     // to be us-central1 today, but relying on an SDK default is how a
     // region mismatch (and this exact "could not be reached" error) happens.
     const functions = h.functionsApi.getFunctions(h.app, FUNCTIONS_REGION);
-    const callable = h.functionsApi.httpsCallable<Record<string, unknown>, T>(functions, name);
+    const callable = h.functionsApi.httpsCallable<Record<string, unknown>, T>(
+      functions,
+      name,
+      options?.timeoutMs ? { timeout: options.timeoutMs } : undefined,
+    );
     const result = await callable(payload);
     return result.data;
   } catch (err) {
@@ -445,13 +476,23 @@ export const monitoringApi = {
       readDatabaseSnapshot(h, slug, CONNECTED_BUSINESSES),
     ),
   syncNow: (slug: string) =>
-    call<{ ok: boolean; result: { status: string; documentsRead: number; recordsWritten: number; errors: string[] } }>(
-      'monitoringSyncNow',
-      { slug },
-    ),
+    call<{
+      ok: boolean;
+      result: {
+        status: string;
+        documentsRead: number;
+        recordsWritten: number;
+        errors: string[];
+        /** Present when the refresh could not run (not configured, source unreachable). */
+        reason?: string;
+      };
+    }>('monitoringSyncNow', { slug }, undefined, { timeoutMs: SYNC_CALL_TIMEOUT_MS }),
   finance: () =>
-    call<FinanceReport & { ok: boolean }>('monitoringFinance', {}, (h) =>
-      readFinanceSnapshot(h, CONNECTED_BUSINESSES),
+    call<FinanceReport & { ok: boolean }>(
+      'monitoringFinance',
+      {},
+      (h) => readFinanceSnapshot(h, CONNECTED_BUSINESSES),
+      { timeoutMs: FINANCE_CALL_TIMEOUT_MS },
     ),
   saveExchangeRates: (rates: Record<string, number>) =>
     call<{ ok: boolean; rates: Record<string, { rate: number; asOf: string }>; updatedAt: string }>(

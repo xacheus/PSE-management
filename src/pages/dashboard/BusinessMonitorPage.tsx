@@ -167,12 +167,14 @@ export default function BusinessMonitorPage() {
     setRefreshing(true);
     try {
       const result = await monitoringApi.syncNow(slug);
-      toast(
-        result.result.status === 'healthy'
-          ? `${businessMeta?.shortName || 'Business'} refreshed from the latest records.`
-          : 'Refresh finished with notes. Check the database tab for details.',
-        result.result.status === 'healthy' ? 'success' : 'info',
-      );
+      const shortName = businessMeta?.shortName || 'Business';
+      if (result.result.status === 'healthy') {
+        toast(`${shortName} refreshed from the latest records.`, 'success');
+      } else if (result.result.reason) {
+        toast(`${shortName} was not refreshed: ${result.result.reason}`, 'error');
+      } else {
+        toast('Refresh finished with notes. Check the database tab for details.', 'info');
+      }
       await writeAudit('monitoring.sync.manual', businessMeta?.name || slug, `Read ${result.result.documentsRead} records`);
       await loadOverview();
       if (tab !== 'overview' && tab !== 'database') await loadSection({ append: false });

@@ -50,9 +50,17 @@ export default function ConnectionsPage() {
   const refresh = async (connection: BusinessConnection) => {
     setBusy(connection.slug);
     try {
-      await monitoringApi.syncNow(connection.slug);
+      const result = await monitoringApi.syncNow(connection.slug);
+      if (result.result.reason) {
+        toast(`${connection.shortName} was not refreshed: ${result.result.reason}`, 'error');
+        await load();
+        return;
+      }
       await writeAudit('monitoring.sync.manual', connection.name, 'Connection refreshed');
-      toast(`${connection.shortName} refreshed.`);
+      toast(
+        `${connection.shortName} refreshed.`,
+        result.result.status === 'healthy' ? 'success' : 'info',
+      );
       await load();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Refresh failed.', 'error');
