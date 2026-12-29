@@ -3,7 +3,7 @@
 **PSE Businesses** is the official headquarters platform of **Pilots Sales Enterprise**: a public
 website presenting the PSE portfolio, plus a private, administrator-only management dashboard for
 businesses, services, finances, customers, subscriptions, investments, users, reports and system
-monitoring — being migrated to **Supabase Auth + PostgreSQL** as its central backend.
+monitoring — backed by **Firebase Authentication + Cloud Firestore**.
 
 > **Branding:** the official PSE logo (deep-teal knot mark) is integrated in the header, footer,
 > dashboard sidebar, sign-in pages and favicon. Palette: logo teal `#358192`, black `#171717`,
@@ -55,10 +55,6 @@ entered.
 React 18 · TypeScript · Vite · React Router · Firebase (Auth + Firestore + optional Functions) ·
 Recharts · Lucide icons · hand-crafted CSS design system (fully responsive; only wide tables scroll
 horizontally on small screens).
-
-## Backend migration status
-
-Supabase schema and browser-client foundation are introduced on the `feature/supabase-central-backend` branch. The existing store/authentication flow remains on Firebase until the application cutover and verification are completed. Follow [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md); do not remove Firebase production resources yet.
 
 ## Quick start
 
