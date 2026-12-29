@@ -66,8 +66,17 @@ function jsonSafe(value, seen = new WeakSet()) {
   }
 }
 
+// Pin every callable to one explicit region. The web app calls
+// getFunctions(app, FUNCTIONS_REGION) with the same value (default
+// 'us-central1', overridable via VITE_FIREBASE_FUNCTIONS_REGION). Without an
+// explicit region on either side, the deployment and the browser can silently
+// disagree about where the functions live — the browser then gets a 404 and
+// reports "Business monitoring could not be reached" even though the
+// functions deployed successfully somewhere else.
+const MONITORING_REGION = 'us-central1';
+
 function monitoringOnCall(handler) {
-  return onCall(async (request) => {
+  return onCall({ region: MONITORING_REGION }, async (request) => {
     try {
       return jsonSafe(await handler(request));
     } catch (err) {

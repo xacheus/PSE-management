@@ -5,7 +5,12 @@
 // business: the monitoring endpoints are read-only, administrator-only and
 // audit-logged, and every page renders without edit controls.
 
-import { getFirebase, isFirebaseConfigured, type FirebaseHandles } from './firebase';
+import {
+  FUNCTIONS_REGION,
+  getFirebase,
+  isFirebaseConfigured,
+  type FirebaseHandles,
+} from './firebase';
 import {
   readBusinessSnapshot,
   readDatabaseSnapshot,
@@ -181,41 +186,74 @@ function errorMessage(err: unknown): string {
 /** Only read APIs may use the central snapshot when the callable is unavailable. */
 function canUseSnapshot(err: unknown): boolean {
   const code = errorCode(err);
-  if (
-    code.includes('permission-denied') ||
-    code.includes('unauthenticated') ||
-    code.includes('invalid-argument') ||
-    code.includes('resource-exhausted')
-  ) {
+  if (code.includes('invalid-argument') || code.includes('resource-exhausted')) {
+    // The request itself was rejected (bad payload, or the manual-refresh
+    // cooldown). A snapshot would hide that, so surface the real message.
     return false;
   }
-  // A local Firebase initialisation error, a network/CORS failure, a missing
-  // function, or an internal callable error can all be recovered by reading
-  // the same admin-only central collections directly.
+  // Everything else can be recovered by reading the same admin-only central
+  // collections directly: a missing/wrong-region function (not-found), a
+  // network/CORS failure (unavailable/internal), or an auth race
+  // (unauthenticated/permission-denied while the session is being restored).
+  // The fallback re-checks administrator status against the profile document
+  // and the security rules enforce the same restriction, so allowing those
+  // codes here cannot widen access — it only stops a transient function or
+  // auth problem from blanking a monitoring page that is otherwise readable.
   return true;
 }
 
 function friendlyError(err: unknown): string {
   const raw = errorMessage(err);
-  // Callable errors arrive prefixed; show the human sentence only.
-  const cleaned = raw.replace(/^.*?:\s*/, '').trim();
-  const code = errorCode(err);
+  // Callable errors arrive prefixed with their code ("functions/internal: …");
+  // show the human sentence only. Only strip a `service/code:` prefix so a
+  // plain message that happens to contain a colon is never mangled.
+  const cleaned = raw.replace(/^[a-z][a-z0-9_-]*\/[a-z0-9_-]+:\s*/i, '').trim();
   const normalized = cleaned.toLowerCase();
   if (cleaned === UNAVAILABLE) return UNAVAILABLE;
   if (
     !cleaned ||
-    ['internal', 'unknown', 'not-found', 'unavailable', 'network error', 'failed to fetch'].includes(normalized) ||
-    code.includes('internal') ||
-    code.includes('unavailable')
+    ['internal', 'unknown', 'not-found', 'unavailable', 'network error', 'failed to fetch'].includes(normalized)
   ) {
+    // The SDK produced only a bare code word — no usable detail (function
+    // missing or in another region, CORS/network failure, server crashed
+    // before it could describe the problem). One honest message for all.
     return FUNCTION_UNAVAILABLE;
   }
+  // The server sent a real, human sentence (including its safe internal-error
+  // message). Show it rather than masking diagnosable failures behind the
+  // generic deployment message.
   return cleaned;
+}
+
+/**
+ * Resolve the signed-in user, waiting briefly for Firebase Auth to restore
+ * the session. Reading `auth.currentUser` synchronously right after a page
+ * (re)load can race session restoration and wrongly report "signed out" —
+ * which then also makes the callable go out unauthenticated. Resolves null
+ * when signed out (immediately) or if restoration takes unusually long.
+ */
+async function waitForCurrentUser(
+  h: FirebaseHandles,
+  timeoutMs = 5000,
+): Promise<FirebaseHandles['auth']['currentUser']> {
+  if (h.auth.currentUser) return h.auth.currentUser;
+  return new Promise((resolve) => {
+    let settled = false;
+    let unsubscribe: () => void = () => undefined;
+    const finish = (user: FirebaseHandles['auth']['currentUser']) => {
+      if (settled) return;
+      settled = true;
+      unsubscribe();
+      resolve(user);
+    };
+    unsubscribe = h.authApi.onAuthStateChanged(h.auth, (user) => finish(user), () => finish(null));
+    window.setTimeout(() => finish(h.auth.currentUser), timeoutMs);
+  });
 }
 
 /** Apply the same administrator check before using direct Firestore reads. */
 async function requireSnapshotAdmin(h: FirebaseHandles): Promise<void> {
-  const user = h.auth.currentUser;
+  const user = await waitForCurrentUser(h);
   if (!user) throw new Error('You must be signed in.');
   const snap = await h.fs.getDoc(h.fs.doc(h.db, 'users', user.uid));
   if (!snap.exists() || snap.data()?.role !== 'admin') {
@@ -254,6 +292,40 @@ async function auditSnapshotRead(h: FirebaseHandles, name: string, payload: Reco
   }
 }
 
+/**
+ * Fallback for saving exchange rates when the callable is unreachable.
+ * `settings` is admin-writable under firestore.rules, so an administrator
+ * can record rates directly; the same validation as the server is applied
+ * here (positive finite numbers only, upper-cased currency codes).
+ */
+async function writeExchangeRatesSnapshot(
+  h: FirebaseHandles,
+  ratesInput: Record<string, number>,
+): Promise<{ ok: boolean; rates: Record<string, { rate: number; asOf: string }>; updatedAt: string }> {
+  const rates: Record<string, { rate: number; asOf: string }> = {};
+  const asOf = new Date().toISOString();
+  for (const [code, value] of Object.entries(ratesInput || {})) {
+    const currency = String(code).toUpperCase().slice(0, 8);
+    const rate = Number(value);
+    if (!currency || !Number.isFinite(rate) || rate <= 0) continue;
+    rates[currency] = { rate, asOf };
+  }
+  if (!Object.keys(rates).length) {
+    throw new Error('Enter at least one positive exchange rate.');
+  }
+  await h.fs.setDoc(
+    h.fs.doc(h.db, 'settings', 'exchangeRates'),
+    {
+      base: 'USD',
+      rates,
+      updatedAt: asOf,
+      updatedBy: h.auth.currentUser?.email || h.auth.currentUser?.uid || 'admin',
+    },
+    { merge: true },
+  );
+  return { ok: true, rates, updatedAt: asOf };
+}
+
 async function call<T>(
   name: string,
   payload: Record<string, unknown>,
@@ -266,7 +338,13 @@ async function call<T>(
     // second default app here can select the wrong project or race lazy init.
     const h = await getFirebase();
     if (!h) throw new Error(UNAVAILABLE);
-    const functions = h.functionsApi.getFunctions(h.app);
+    // Let Auth finish restoring the session first so the callable goes out
+    // authenticated instead of racing startup and failing unauthenticated.
+    await waitForCurrentUser(h);
+    // Always address the pinned functions region — the SDK default happens
+    // to be us-central1 today, but relying on an SDK default is how a
+    // region mismatch (and this exact "could not be reached" error) happens.
+    const functions = h.functionsApi.getFunctions(h.app, FUNCTIONS_REGION);
     const callable = h.functionsApi.httpsCallable<Record<string, unknown>, T>(functions, name);
     const result = await callable(payload);
     return result.data;

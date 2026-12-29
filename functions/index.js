@@ -44,7 +44,11 @@ async function getRole(uid) {
   return snap.data().role || 'user';
 }
 
-exports.setUserRole = onCall(async (request) => {
+// Pin browser-called functions to the same explicit region the web app uses
+// (see FUNCTIONS_REGION in src/lib/firebase.ts — default 'us-central1').
+// A region mismatch is the classic cause of "could not be reached" errors:
+// the function exists, but the browser is calling a different region.
+exports.setUserRole = onCall({ region: 'us-central1' }, async (request) => {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'You must be signed in.');
   }

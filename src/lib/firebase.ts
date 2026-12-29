@@ -39,6 +39,17 @@ export const firebaseConfig: FirebaseConfig = {
   measurementId: (env.VITE_FIREBASE_MEASUREMENT_ID ?? '').trim(),
 };
 
+/**
+ * Region every callable Cloud Function is deployed to and called from.
+ * The functions pin the same region server-side ('us-central1' in
+ * functions/index.js and functions/src/monitoring/api.js). If the two ever
+ * disagree, the browser calls a region where no function exists and gets a
+ * 404 — surfaced as "Business monitoring could not be reached". Override
+ * with VITE_FIREBASE_FUNCTIONS_REGION only when the functions are deployed
+ * to a different region, and redeploy the functions to match.
+ */
+export const FUNCTIONS_REGION = (env.VITE_FIREBASE_FUNCTIONS_REGION || '').trim() || 'us-central1';
+
 /** Synchronous — only reads build-time env, no SDK import. Safe to call anytime. */
 export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId && firebaseConfig.appId,
