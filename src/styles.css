@@ -2,7 +2,7 @@
    PSE Businesses — design system
    Colours: Logo teal #358192 · Black #171717 · White #FFFFFF · Light grey #F4F4F4
    (red retained only for destructive/error states)
-   Temporary text-based identity (official logo arrives in a later phase).
+   PSE Businesses wordmark and brand styling.
    Layout rule: the page itself NEVER scrolls horizontally. Only individual
    wide tables (.table-wrap) may scroll sideways on small screens.
    ========================================================================== */
@@ -1076,19 +1076,9 @@ table.tbl tbody tr:last-child td {
   font-size: 1.55rem;
 }
 
-.demo-box {
-  margin-top: 22px;
-  background: var(--warn-bg);
-  border: 1px dashed #d9b45b;
-  border-radius: 10px;
-  padding: 13px 15px;
-  font-size: 0.87rem;
-  color: #6d5200;
-}
 
-.demo-box code {
-  font-weight: 700;
-}
+
+
 
 /* ------------------------------------------------------------------ dashboard */
 .dash-shell {

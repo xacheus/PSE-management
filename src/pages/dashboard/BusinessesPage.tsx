@@ -44,7 +44,7 @@ const blankForm = (): BusinessForm => ({
   sector: '',
   tagline: '',
   description: '',
-  image: IMAGE_PRESETS[0].value,
+  image: '',
   customImage: '',
   status: 'active',
   website: '',
@@ -54,14 +54,13 @@ const blankForm = (): BusinessForm => ({
 });
 
 export default function BusinessesPage() {
-  const { db, createDoc, updateDocById, deleteDocById, writeAudit, seedPortfolio, mode, toast } = usePSE();
+  const { db, createDoc, updateDocById, deleteDocById, writeAudit, toast } = usePSE();
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Business | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<BusinessForm>(blankForm());
   const [busy, setBusy] = useState(false);
   const [toDelete, setToDelete] = useState<Business | null>(null);
-  const [seeding, setSeeding] = useState(false);
 
   const businesses = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -113,14 +112,14 @@ export default function BusinessesPage() {
     ev.preventDefault();
     setBusy(true);
     try {
-      const image = form.image === '__custom__' ? form.customImage.trim() || '/images/hero.jpg' : form.image;
+      const image = form.image === '__custom__' ? form.customImage.trim() : form.image;
       const payload: Record<string, unknown> = {
         name: form.name.trim(),
         slug: slugify(form.slug || form.name),
         sector: form.sector.trim(),
         tagline: form.tagline.trim(),
         description: form.description.trim(),
-        image,
+        image: image.trim(),
         status: form.status,
         website: form.website.trim(),
         email: form.email.trim(),
@@ -160,19 +159,6 @@ export default function BusinessesPage() {
     }
   };
 
-  const handleSeed = async () => {
-    setSeeding(true);
-    try {
-      await seedPortfolio();
-      await writeAudit('business.seed', 'Initial PSE portfolio');
-      toast('Initial portfolio (Xacheus, SeedwelHub, CMT, AI Secretary) added.');
-    } catch {
-      toast('Seeding failed. Check the Firebase integrations page.', 'error');
-    } finally {
-      setSeeding(false);
-    }
-  };
-
   return (
     <>
       <PageHead title="Business management" sub="Control the public portfolio. Changes here update the public website immediately.">
@@ -180,19 +166,6 @@ export default function BusinessesPage() {
           <Plus size={16} /> Add business
         </button>
       </PageHead>
-
-      {db.businesses.length === 0 && (
-        <div className="alert alert-info">
-          <Sparkles size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-          <span style={{ flex: 1 }}>
-            The portfolio is empty in {mode === 'firebase' ? 'Firestore' : 'this browser'}. Add the four
-            founding PSE businesses in one click, then edit them freely.
-          </span>
-          <button type="button" className="btn btn-dark btn-sm" onClick={handleSeed} disabled={seeding}>
-            {seeding ? 'Adding…' : 'Add founding portfolio'}
-          </button>
-        </div>
-      )}
 
       <div className="toolbar">
         <div className="search-box">

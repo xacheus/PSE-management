@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Activity, RefreshCw } from 'lucide-react';
 import { usePSE } from '../../lib/store';
 import { fmtDateTime } from '../../lib/format';
@@ -11,12 +11,12 @@ interface HealthRow {
 }
 
 export default function MonitoringPage() {
-  const { db, user, mode, projectId, pingBackend } = usePSE();
+  const { db, user, projectId, pingBackend } = usePSE();
   const [ping, setPing] = useState<{ ok: boolean; latencyMs: number; detail: string } | null>(null);
   const [running, setRunning] = useState(false);
   const [ranAt, setRanAt] = useState<string>('');
 
-  const runChecks = useCallback(async () => {
+  const runChecks = async () => {
     setRunning(true);
     try {
       const result = await pingBackend();
@@ -25,13 +25,7 @@ export default function MonitoringPage() {
     } finally {
       setRunning(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
-
-  useEffect(() => {
-    void runChecks();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  };
 
   const counts = useMemo(
     () => [
@@ -59,16 +53,9 @@ export default function MonitoringPage() {
       status: ping ? (ping.ok ? 'ok' : 'bad') : 'warn',
       detail: ping
         ? `${ping.detail} Round trip: ${ping.latencyMs} ms.`
-        : 'Not tested yet — press “Run checks”.',
+        : 'Not tested yet.',
     },
-    {
-      label: 'Mode',
-      status: mode === 'firebase' ? 'ok' : 'warn',
-      detail:
-        mode === 'firebase'
-          ? `Live Firebase mode (project: ${projectId || 'unknown'}).`
-          : 'Local demo mode — data exists only in this browser. Connect Firebase for production.',
-    },
+
     {
       label: 'Administrator access',
       status: user?.role === 'admin' ? 'ok' : 'warn',
@@ -167,7 +154,7 @@ export default function MonitoringPage() {
               </div>
               <div>
                 <dt>Backend</dt>
-                <dd>{mode === 'firebase' ? `Firebase · ${projectId}` : 'Local browser storage'}</dd>
+                <dd>{projectId ? `Firebase · ${projectId}` : 'Firebase not configured'}</dd>
               </div>
               <div>
                 <dt>Currency</dt>

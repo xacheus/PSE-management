@@ -3,15 +3,18 @@ import { Link, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Eye, EyeOff, ShieldCheck, UserPlus } from 'lucide-react';
 import { usePSE } from '../../lib/store';
 import { TextField } from '../../components/ui';
+import FirebaseRequired from '../../components/FirebaseRequired';
 
 export default function Register() {
-  const { register } = usePSE();
+  const { register, firebaseConfigured } = usePSE();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [doneName, setDoneName] = useState('');
+
+  if (!firebaseConfigured) return <FirebaseRequired />;
 
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));

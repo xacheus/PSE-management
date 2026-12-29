@@ -1,17 +1,21 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, KeyRound, LogIn } from 'lucide-react';
-import { DEMO_ADMIN, usePSE } from '../../lib/store';
+import { Eye, EyeOff, LogIn } from 'lucide-react';
+import { usePSE } from '../../lib/store';
 import { TextField } from '../../components/ui';
+import FirebaseRequired from '../../components/FirebaseRequired';
 
 export default function Login() {
-  const { login, mode, toast } = usePSE();
+  const { login, firebaseConfigured, toast } = usePSE();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+
+  if (!firebaseConfigured) return <FirebaseRequired />;
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -31,12 +35,6 @@ export default function Login() {
     } finally {
       setBusy(false);
     }
-  };
-
-  const fillDemo = () => {
-    setEmail(DEMO_ADMIN.email);
-    setPassword(DEMO_ADMIN.password);
-    setError('');
   };
 
   return (
@@ -100,25 +98,6 @@ export default function Login() {
           New to PSE Businesses? <Link to="/register">Create a customer account</Link>
         </p>
 
-        {mode === 'local' && (
-          <div className="demo-box" role="status">
-            <strong style={{ display: 'flex', gap: 7, alignItems: 'center', marginBottom: 6 }}>
-              <KeyRound size={15} /> Local demo mode — try the dashboard
-            </strong>
-            <div>
-              Admin email: <code>{DEMO_ADMIN.email}</code>
-              <br />
-              Password: <code>{DEMO_ADMIN.password}</code>
-            </div>
-            <button type="button" className="btn btn-dark btn-sm mt-16" onClick={fillDemo}>
-              Fill in demo admin details
-            </button>
-            <p style={{ margin: '10px 0 0' }}>
-              This shortcut only exists while Firebase is not connected. In production, accounts are real
-              Firebase users and only an owner-promoted admin can sign in here successfully.
-            </p>
-          </div>
-        )}
       </div>
     </div>
   );

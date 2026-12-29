@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Download, KeyRound, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import { Download, KeyRound, ShieldCheck, UserRound } from 'lucide-react';
 import { usePSE } from '../../lib/store';
 import { downloadJson } from '../../lib/format';
 import {
@@ -15,12 +15,10 @@ export default function SettingsPage() {
   const {
     db,
     user,
-    mode,
     updateSettings,
     updateMyProfile,
     changeMyPassword,
     writeAudit,
-    resetLocalDemoData,
     toast,
   } = usePSE();
 
@@ -34,7 +32,6 @@ export default function SettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
 
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const savePlatform = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -166,29 +163,11 @@ export default function SettingsPage() {
               <button type="button" className="btn btn-dark btn-sm" onClick={exportBackup}>
                 <Download size={15} /> Download full backup (JSON)
               </button>
-              {mode === 'local' && (
-                <button
-                  type="button"
-                  className="btn btn-outline-dark btn-sm"
-                  style={{ borderColor: '#D62828', color: '#D62828' }}
-                  onClick={() => setConfirmReset(true)}
-                >
-                  <Trash2 size={15} /> Reset local demo data
-                </button>
-              )}
             </div>
-            {mode === 'firebase' ? (
-              <p className="muted small" style={{ marginTop: 12, marginBottom: 0 }}>
-                <ShieldCheck size={14} style={{ verticalAlign: '-2px' }} /> Production data lives in Cloud
-                Firestore and cannot be wiped from this screen — use the Firebase console retention tools if
-                ever required.
-              </p>
-            ) : (
-              <p className="muted small" style={{ marginTop: 12, marginBottom: 0 }}>
-                Local demo mode only: resetting restores the founding portfolio and the demo admin account,
-                and removes everything you added in this browser.
-              </p>
-            )}
+            <p className="muted small" style={{ marginTop: 12, marginBottom: 0 }}>
+              <ShieldCheck size={14} style={{ verticalAlign: '-2px' }} /> Data lives in Cloud Firestore.
+              This backup contains only records currently loaded for your account and its access permissions.
+            </p>
           </div>
         </div>
 
@@ -238,29 +217,13 @@ export default function SettingsPage() {
             <button type="submit" className="btn btn-primary" disabled={savingPassword}>
               {savingPassword ? 'Changing…' : 'Change password'}
             </button>
-            {mode === 'firebase' && (
-              <p className="muted small" style={{ marginTop: 12, marginBottom: 0 }}>
-                For security, Firebase may ask you to sign out and back in before a password change if your
-                session is older than a few minutes.
-              </p>
-            )}
+            <p className="muted small" style={{ marginTop: 12, marginBottom: 0 }}>
+              For security, you may need to sign out and back in before changing your password.
+            </p>
           </form>
         </div>
       </div>
 
-      <ConfirmDialog
-        open={confirmReset}
-        title="Reset local demo data?"
-        message="This permanently deletes everything stored in this browser for PSE Businesses and restores the founding portfolio plus the demo admin account. This cannot be undone."
-        confirmLabel="Reset demo data"
-        danger
-        busy={false}
-        onConfirm={() => {
-          setConfirmReset(false);
-          resetLocalDemoData();
-        }}
-        onCancel={() => setConfirmReset(false)}
-      />
     </>
   );
 }

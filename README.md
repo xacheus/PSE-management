@@ -63,11 +63,11 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-- **No Firebase config?** The app runs in clearly-labelled **local demo mode** (browser storage).
-  Demo admin: `admin@psebusinesses.com` / `Admin@123` (shown on the sign-in page; demo only).
+- **Firebase is required:** Authentication and Firestore are the only authentication and database backends.
+  Missing or incomplete configuration disables sign-in and database operations; there is no browser-storage fallback or default admin account.
 - **Production:** follow [`docs/FIREBASE_SETUP.md`](docs/FIREBASE_SETUP.md) — create the Firebase
   project, copy `.env.example` → `.env.local`, deploy `firestore.rules` and `functions/`,
-  bootstrap the first admin, then seed the founding portfolio from the dashboard.
+  bootstrap the first admin, then add verified business records from the dashboard.
 
 ## Scripts
 
@@ -82,13 +82,13 @@ npm run dev        # http://localhost:5173
 
 ```
 src/
-  lib/         types, formatting, seed portfolio, Firebase init, global store/auth
+  lib/         types, formatting, UI defaults, Firebase init, global store/auth
   components/  public & dashboard layouts, shared UI (modal, fields, badges)
   pages/public/     home, about, businesses, services, announcements, contact, auth
   pages/dashboard/  overview, finance, users, reports, monitoring, integrations…
 functions/     setUserRole + onMessageCreated (deploy with Firebase tools)
 firestore.rules  database-level security (roles, no self-promotion)
-public/images/ temporary photography (replace with licensed brand imagery later)
+public/images/ current brand assets and optional business photography
 docs/          FIREBASE_SETUP.md
 ```
 
@@ -100,13 +100,12 @@ docs/          FIREBASE_SETUP.md
 - **Environment variables (required for Firebase mode):** in the Vercel project settings add the
   six `VITE_FIREBASE_*` variables from `.env.example` with the values from your Firebase project's
   web app config, then **redeploy** (Vite embeds env values at build time). Without them the
-  deployment runs in clearly-labelled local demo mode.
+  deployment disables authentication and database operations until valid configuration is supplied.
 - **Firebase authorized domains:** add your Vercel domain (and custom domain, if any) under
   Firebase console → Authentication → Settings → Authorized domains.
 - After the first deployed build: register an account, set its `role` to `admin` once in Firestore
-  (`users/{uid}`), sign in, and seed the founding portfolio from Dashboard → Businesses.
+  (`users/{uid}`), sign in, and add verified business records from Dashboard → Businesses.
 
 ## Roadmap note
 
-The official logo is integrated site-wide. Photography in `public/images/` (other than the logo)
-is temporary placeholder imagery to be replaced with licensed brand assets over time.
+The PSE logo is integrated site-wide. Business images are optional and use image URLs supplied through Firestore; no sample businesses or welcome announcements are generated automatically.

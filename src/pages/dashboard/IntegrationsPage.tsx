@@ -10,7 +10,6 @@ import {
   PlugZap,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { usePSE } from '../../lib/store';
 import { firebaseConfig, maskSecret } from '../../lib/firebase';
@@ -23,12 +22,11 @@ interface PingResult {
 }
 
 export default function IntegrationsPage() {
-  const { mode, projectId, db, pingBackend, seedPortfolio, writeAudit, toast } = usePSE();
+  const { firebaseConfigured, projectId, db, pingBackend, writeAudit, toast } = usePSE();
   const [ping, setPing] = useState<PingResult | null>(null);
   const [pinging, setPinging] = useState(false);
-  const [seeding, setSeeding] = useState(false);
 
-  const isFirebase = mode === 'firebase';
+  const isFirebase = firebaseConfigured;
   const consoleBase = projectId
     ? `https://console.firebase.google.com/project/${projectId}`
     : 'https://console.firebase.google.com';
@@ -38,29 +36,16 @@ export default function IntegrationsPage() {
     try {
       const result = await pingBackend();
       setPing(result);
-      await writeAudit('integration.ping', isFirebase ? `Firestore (${projectId})` : 'Local storage', result.detail);
+      await writeAudit('integration.ping', `Firestore (${projectId})`, result.detail);
     } finally {
       setPinging(false);
-    }
-  };
-
-  const handleSeed = async () => {
-    setSeeding(true);
-    try {
-      await seedPortfolio();
-      await writeAudit('business.seed', 'Initial PSE portfolio via Integrations');
-      toast('Founding portfolio added to Firestore.');
-    } catch {
-      toast('Seeding failed — check your Firestore rules are deployed.', 'error');
-    } finally {
-      setSeeding(false);
     }
   };
 
   const steps = [
     {
       title: 'Create a Firebase project',
-      body: 'The PSE Businesses Firebase project (pse-management) has been created and its web config is connected to this site. Enable Google Analytics optionally.',
+      body: 'Create a Firebase project, then register a web application to obtain its client configuration.',
     },
     {
       title: 'Enable Authentication (Email/Password)',
@@ -68,7 +53,7 @@ export default function IntegrationsPage() {
     },
     {
       title: 'Create Cloud Firestore',
-      body: 'Firestore Database → Create database (production mode). Collections are created automatically by the app: businesses, services, transactions, subscriptions, investments, customers, announcements, messages, notifications, auditLogs, users, settings.',
+      body: 'Firestore Database → Create database (production mode). Records are stored in these collections: businesses, services, transactions, subscriptions, investments, customers, announcements, messages, notifications, auditLogs, users, settings.',
     },
     {
       title: 'Copy the web app config into .env.local',
@@ -80,21 +65,21 @@ export default function IntegrationsPage() {
     },
     {
       title: 'Deploy the Cloud Functions (recommended)',
-      body: 'Run “firebase deploy --only functions” (needs the Blaze plan for callable functions). setUserRole verifies admin rights server-side, guards against self-promotion and syncs the custom claim; onMessageCreated turns contact-form submissions into admin notifications.',
+      body: 'Run “firebase deploy --only functions” (requires the Blaze plan). setUserRole enforces role changes server-side and synchronises the admin claim. onMessageCreated creates contact-message notifications. If functions are unavailable, role updates use the Firestore rules-enforced fallback.',
     },
     {
       title: 'Bootstrap the first administrator',
       body: 'Register the owner account on the public site, then in Firestore → users set that document’s role field to "admin" once. From then on, promotions happen securely in User management.',
     },
     {
-      title: 'Seed the founding portfolio',
-      body: 'In this dashboard (Businesses page or the button below) add Xacheus, SeedwelHub, CMT and AI Secretary to Firestore in one click.',
+      title: 'Add your real business records',
+      body: 'Use Businesses and Services to add verified business information. Financial and customer records start empty until real activity is entered.',
     },
   ];
 
   return (
     <>
-      <PageHead title="Firebase integrations" sub="Backend status for PSE Businesses. The public website works without Firebase; management data needs it for production.">
+      <PageHead title="Firebase integrations" sub="Live Firebase configuration and connection checks for PSE Businesses.">
         <button type="button" className="btn btn-dark btn-sm" onClick={runPing} disabled={pinging}>
           {pinging ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />}
           Test connection
@@ -105,10 +90,10 @@ export default function IntegrationsPage() {
         <div className="kpi-card">
           <div className="kpi-top"><span className="kpi-label">Backend mode</span><span className="kpi-icon"><Flame size={19} /></span></div>
           <span className="kpi-value" style={{ fontSize: '1.15rem', paddingTop: 4 }}>
-            {isFirebase ? 'Firebase (live)' : 'Local demo mode'}
+            {isFirebase ? 'Firebase configured' : 'Firebase required'}
           </span>
           <span className="muted small">
-            {isFirebase ? 'Auth + Firestore are backing this session.' : 'Add .env.local config to go live.'}
+            {isFirebase ? 'Firebase SDK is initialised in this build.' : 'Sign-in and database operations are disabled.'}
           </span>
         </div>
         <div className="kpi-card">
@@ -116,19 +101,19 @@ export default function IntegrationsPage() {
           <span className="kpi-value" style={{ fontSize: '1.15rem', paddingTop: 4, overflowWrap: 'anywhere' }}>
             {projectId || 'Not configured'}
           </span>
-          <span className="muted small">{isFirebase ? 'Connected from this build' : 'VITE_FIREBASE_PROJECT_ID is empty'}</span>
+          <span className="muted small">{isFirebase ? 'Configured in this build' : 'VITE_FIREBASE_PROJECT_ID is missing'}</span>
         </div>
         <div className="kpi-card">
           <div className="kpi-top"><span className="kpi-label">Authentication</span><span className="kpi-icon"><KeyRound size={19} /></span></div>
           <span className="kpi-value" style={{ fontSize: '1.15rem', paddingTop: 4 }}>
-            {isFirebase ? 'Firebase Auth' : 'Browser demo auth'}
+            {isFirebase ? 'Firebase Auth' : 'Not available'}
           </span>
           <span className="muted small">Email &amp; password · role-based</span>
         </div>
         <div className="kpi-card">
           <div className="kpi-top"><span className="kpi-label">Database</span><span className="kpi-icon"><PlugZap size={19} /></span></div>
           <span className="kpi-value" style={{ fontSize: '1.15rem', paddingTop: 4 }}>
-            {isFirebase ? 'Cloud Firestore' : 'localStorage'}
+            {isFirebase ? 'Cloud Firestore' : 'Not available'}
           </span>
           <span className="muted small">
             {db.businesses.length} businesses · {db.transactions.length} transactions loaded
@@ -200,16 +185,9 @@ export default function IntegrationsPage() {
             </a>
           </div>
 
-          {isFirebase && db.businesses.length === 0 && (
-            <div style={{ marginTop: 18 }}>
-              <button type="button" className="btn btn-primary btn-block" onClick={handleSeed} disabled={seeding}>
-                <Sparkles size={16} /> {seeding ? 'Adding portfolio…' : 'Add founding portfolio to Firestore'}
-              </button>
-              <p className="muted small center" style={{ marginTop: 8, marginBottom: 0 }}>
-                Xacheus · SeedwelHub · CMT · AI Secretary + starter services &amp; welcome announcement.
-              </p>
-            </div>
-          )}
+          <p className="muted small" style={{ marginTop: 18, marginBottom: 0 }}>
+            Add real businesses and services from the management dashboard. No sample records are created automatically.
+          </p>
         </div>
       </div>
 
@@ -218,9 +196,9 @@ export default function IntegrationsPage() {
           <ShieldCheck size={19} style={{ color: 'var(--brand)' }} /> Going live — step by step
         </h2>
         <p className="muted">
-          Until step 4 is complete, this deployment stays in clearly-labelled local demo mode. The full
-          guide (including rule behaviour and troubleshooting) is in <code>docs/FIREBASE_SETUP.md</code> in
-          the repository.
+          Firebase Authentication and Cloud Firestore are required. Missing or invalid configuration
+          disables sign-in and database operations; it never creates browser-only accounts or records.
+          See <code>docs/FIREBASE_SETUP.md</code> for setup and troubleshooting.
         </p>
         <ol style={{ display: 'grid', gap: 16, paddingLeft: 20, margin: '18px 0 0' }}>
           {steps.map((s, i) => (

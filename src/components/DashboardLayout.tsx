@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -34,14 +34,10 @@ interface NavItem {
 }
 
 export default function DashboardLayout() {
-  const { user, logout, db, mode, firebaseConfigured, toast } = usePSE();
+  const { user, logout, db, toast } = usePSE();
   const [sideOpen, setSideOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    setSideOpen(false);
-  }, [location.pathname]);
 
   const unread = db.notifications.filter((n) => !n.read).length;
   const unreadMessages = db.messages.filter((m) => !m.read).length;
@@ -134,18 +130,6 @@ export default function DashboardLayout() {
               <X size={18} />
             </button>
           </div>
-          <div style={{ marginTop: 12 }}>
-            <span
-              className="badge"
-              style={
-                mode === 'firebase'
-                  ? { background: 'rgba(47,191,113,.18)', color: '#7fe0ab' }
-                  : { background: 'rgba(227,179,65,.18)', color: '#ffd95e' }
-              }
-            >
-              {mode === 'firebase' ? 'Firebase connected' : 'Local demo mode'}
-            </span>
-          </div>
         </div>
 
         <nav className="side-nav">
@@ -206,9 +190,7 @@ export default function DashboardLayout() {
             <ChevronRight size={14} />
           </span>
           <div className="spacer" />
-          <span className={`badge ${mode === 'firebase' ? 'badge-green' : 'badge-amber'}`}>
-            {mode === 'firebase' ? 'Firebase · Cloud Firestore' : 'Browser storage · demo'}
-          </span>
+          <span className="badge badge-green">Firebase · Cloud Firestore</span>
           <Link to="/dashboard/notifications" className="icon-btn" aria-label="Notifications">
             <Bell size={18} />
             {unread > 0 && (
@@ -234,22 +216,10 @@ export default function DashboardLayout() {
           </Link>
         </div>
 
-        {mode === 'local' && (
-          <div className="mode-banner" role="status">
-            <ShieldCheck size={17} style={{ flexShrink: 0 }} />
-            <span>
-              <strong>Local demo mode:</strong> Firebase is not connected yet, so data is stored only in
-              this browser. Add your Firebase config from <code>.env.local</code> to go live — see
-              Firebase integrations. <Link to="/dashboard/integrations" style={{ color: '#ffd95e', fontWeight: 700 }}>How to connect</Link>
-            </span>
-          </div>
-        )}
-
         <div className="dash-content page-transition" key={location.pathname}>
           <Outlet />
         </div>
       </div>
-      {!firebaseConfigured && <span hidden id="pse-mode-marker" />}
     </div>
   );
 }

@@ -1,13 +1,7 @@
-// Firebase initialisation.
-//
-// The app supports two runtime modes:
-//  1. FIREBASE MODE — when VITE_FIREBASE_* env vars are present in .env.local,
-//     Authentication + Cloud Firestore are used as the backend.
-//  2. LOCAL DEMO MODE — when no Firebase config is provided, data is kept in
-//     the browser (localStorage) so the platform can be previewed end-to-end.
-//     The UI always labels this mode clearly; production must use Firebase.
-//
-// See docs/FIREBASE_SETUP.md for how to connect a real Firebase project.
+// Firebase is the only authentication and database backend.
+// Missing or invalid configuration disables backend features. The application
+// never creates browser-only accounts or stores management records locally.
+// See docs/FIREBASE_SETUP.md for the connection and deployment requirements.
 
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
@@ -47,7 +41,7 @@ if (isFirebaseConfigured) {
     auth = getAuth(app);
     db = getFirestore(app);
   } catch (err) {
-    // Never crash the public site because of a misconfigured backend.
+    // Keep backend features unavailable if initialisation fails.
     console.error('[PSE] Firebase initialisation failed, falling back to local mode.', err);
     app = null;
     auth = null;
