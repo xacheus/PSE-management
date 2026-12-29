@@ -58,7 +58,7 @@ export default function About() {
         <div className="container two-col">
           <Reveal>
             <SafeImg
-              src="/images/seedwelhub.jpg"
+              src="/images/seedwelhub.webp"
               alt="A PSE entrepreneur running an online business"
               className="about-img"
             />

@@ -14,21 +14,28 @@ export function SafeImg({
   src,
   alt,
   className,
+  width,
+  height,
 }: {
   src?: string;
   alt: string;
   className?: string;
+  width?: number;
+  height?: number;
 }) {
-  const [current, setCurrent] = useState(src || '/images/hero.jpg');
-  useEffect(() => setCurrent(src || '/images/hero.jpg'), [src]);
+  const [current, setCurrent] = useState(src || '/images/hero.webp');
+  useEffect(() => setCurrent(src || '/images/hero.webp'), [src]);
   return (
     <img
       src={current}
       alt={alt}
       className={className}
+      width={width}
+      height={height}
       loading="lazy"
+      decoding="async"
       onError={() => {
-        if (current !== '/images/hero.jpg') setCurrent('/images/hero.jpg');
+        if (current !== '/images/hero.webp') setCurrent('/images/hero.webp');
       }}
     />
   );

@@ -118,7 +118,7 @@ export default function DashboardLayout() {
         <div className="sidebar-brand">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
-              <img src="/images/logo-transparent.png" alt="" className="brand-logo sm" />
+              <img src="/images/logo-transparent.webp" alt="" width={36} height={36} decoding="async" className="brand-logo sm" />
               <div>
                 <div className="pse">
                   PSE<span> Businesses</span>
