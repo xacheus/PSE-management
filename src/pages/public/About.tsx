@@ -16,17 +16,17 @@ const VALUES = [
   {
     icon: <Building2 size={24} />,
     title: 'Independent brands',
-    text: 'Each PSE business keeps its own name, product and audience. Xacheus is a social platform, SeedwelHub a marketplace, CMT a delivery company and AI Secretary an automation service — connected, never confused.',
+    text: 'Each PSE business keeps its own name, product and audience. Xacheus is a social platform, SeedwelHub a marketplace, CMT a delivery company and AI Secretary an automation service, all connected, never confused with one another.',
   },
   {
     icon: <ShieldCheck size={24} />,
     title: 'Protected administration',
-    text: 'Public information is open for everyone to read. Management — finance, customers, users and settings — sits behind Firebase-verified administrator accounts with role-based security rules.',
+    text: 'Public information is open for everyone to read. Management (finance, customers, users and settings) sits behind verified administrator accounts with role-based access controls.',
   },
   {
     icon: <Eye size={24} />,
     title: 'Honest numbers',
-    text: 'PSE Businesses reports only real recorded figures. Empty dashboards stay empty until genuine transactions, subscriptions and investments are entered — long-term trust beats invented statistics.',
+    text: 'PSE Businesses reports only real recorded figures. Empty dashboards stay empty until genuine transactions, subscriptions and investments are entered. Long-term trust beats invented statistics.',
   },
   {
     icon: <Sprout size={24} />,
@@ -47,7 +47,7 @@ export default function About() {
             <span className="eyebrow" style={{ color: '#7FD1E3' }}>About us</span>
             <h1>Pilots Sales Enterprise</h1>
             <p>
-              PSE Businesses is the official headquarters platform of Pilots Sales Enterprise — the
+              PSE Businesses is the official headquarters platform of Pilots Sales Enterprise, the
               company behind Xacheus, SeedwelHub, CMT and AI Secretary.
             </p>
           </div>
@@ -68,15 +68,15 @@ export default function About() {
             <h2 className="section-title">Many businesses. One enterprise.</h2>
             <p className="muted">
               Pilots Sales Enterprise was founded on a simple idea: great online businesses need a
-              strong company behind them. As our products grew — a social network, a marketplace, a
-              transportation and delivery operation, and an AI communication service — we needed one
+              strong company behind them. As our products grew (a social network, a marketplace, a transportation
+              and delivery operation, and an AI communication service), we needed one
               place to run them all well.
             </p>
             <p className="muted">
               PSE Businesses is that place. It is where the portfolio is presented to the public, where
               announcements are published, and where authorised administrators manage businesses,
-              services, customers, subscriptions, investments and finances through a secure dashboard
-              powered by Firebase.
+              services, customers, subscriptions, investments and finances through a secure dashboard.
+              The same dashboard monitors the live performance of every business we operate.
             </p>
             <p className="muted">
               Customers always interact with the individual business they chose. Behind the scenes,
@@ -151,10 +151,10 @@ export default function About() {
               <h2 className="section-title">Security &amp; access, explained</h2>
               <p style={{ color: '#c9c9c9' }}>
                 Anyone can browse PSE Businesses and optionally register a customer account. Registration
-                always creates a standard <strong style={{ color: '#fff' }}>user</strong> account — never an
+                always creates a standard <strong style={{ color: '#fff' }}>user</strong> account, never an
                 administrator. Access to the management dashboard is granted only when an authorised owner
-                promotes a user, and that change is verified by the backend and enforced by Firestore
-                Security Rules, so no one can promote themselves.
+                promotes a user, and that change is verified and enforced by the platform's security layer,
+                so no one can promote themselves.
               </p>
               <Link to="/contact" className="btn btn-primary">
                 Talk to the PSE team <ArrowRight size={16} />

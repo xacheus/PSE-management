@@ -13,9 +13,9 @@ that live only in the Cloud Functions environment.
 > by the Cloud Functions (`functions/index.js`).
 
 AI Secretary is **disabled by default**. Missing or incomplete values disable
-the feature; nothing is invented and no key is ever exposed. You can confirm
-the browser-side state any time in **Dashboard → Firebase integrations →
-AI Secretary — environment**, and in **Dashboard → System monitoring**.
+the feature; nothing is invented and no key is ever exposed. Server-side state is
+confirmed by the admin-only `aiSecretaryStatus` callable (see §3); the
+management interface deliberately does not show setup details.
 
 ---
 
@@ -117,12 +117,9 @@ firebase deploy --only functions
 
 ## 3. Verifying the setup
 
-1. **Browser side:** Dashboard → Firebase integrations shows the AI Secretary
-   status badge (`Configured` / `Enabled — endpoint missing` / `Disabled`),
-   the enabled flag, endpoint URL, model, Firebase project (dedicated vs
-   main-project fallback), app/Analytics state and masked API key for the
-   current build. Dashboard → System monitoring has matching
-   `AI Secretary` and `AI Secretary Firebase` health rows.
+1. **Interface:** the management interface intentionally shows no technical
+   configuration; AI Secretary appears as a monitored business instead
+   (Dashboard → Business connections → AI Secretary).
 2. **Server side:** the admin-only callable `aiSecretaryStatus`
    (`functions/index.js`) returns `{ enabled, providerConfigured, model,
    maxOutputTokens, temperature }` — presence flags and limits only, never

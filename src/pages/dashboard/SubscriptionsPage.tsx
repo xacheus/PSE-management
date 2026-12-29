@@ -146,7 +146,7 @@ export default function SubscriptionsPage() {
 
   return (
     <>
-      <PageHead title="Subscriptions" sub="Recurring plans across PSE businesses — monthly revenue is calculated from active monthly subscriptions.">
+      <PageHead title="Subscriptions" sub="Recurring plans across PSE businesses, monthly revenue is calculated from active monthly subscriptions.">
         <button type="button" className="btn btn-primary btn-sm" onClick={openAdd}>
           <Plus size={16} /> Add subscription
         </button>

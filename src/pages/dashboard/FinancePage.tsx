@@ -246,7 +246,7 @@ export default function FinancePage() {
       </div>
 
       <div className="panel">
-        <h2>Revenue vs expenses — last 6 months</h2>
+        <h2>Revenue vs expenses, last 6 months</h2>
         {db.transactions.length > 0 ? (
           <div className="chart-box" style={{ height: 280 }}>
             <ResponsiveContainer width="100%" height="100%">

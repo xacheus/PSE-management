@@ -185,7 +185,7 @@ export default function AnnouncementsPage() {
           <EmptyState
             icon={<Megaphone size={44} />}
             title="No announcements yet"
-            message="Publish your first announcement — launches, offers and company news appear on the public website instantly."
+            message="Publish your first announcement, launches, offers and company news appear on the public website instantly."
           >
             <button type="button" className="btn btn-primary btn-sm" onClick={openAdd}>
               <Plus size={15} /> New announcement

@@ -25,7 +25,7 @@ export default function Contact() {
       setSent(true);
       setForm({ name: '', email: '', subject: 'General enquiry', body: '' });
     } catch {
-      setError('Sorry — your message could not be sent right now. Please try again, or email us directly.');
+      setError('Sorry, your message could not be sent right now. Please try again, or email us directly.');
     } finally {
       setBusy(false);
     }
@@ -84,7 +84,7 @@ export default function Contact() {
               {sent && (
                 <div className="alert alert-success" role="status">
                   <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <span>Thank you — your message has been received. The PSE team will get back to you shortly.</span>
+                  <span>Thank you, your message has been received. The PSE team will get back to you shortly.</span>
                 </div>
               )}
               {error && (

@@ -51,7 +51,7 @@ export default function Announcements() {
               <EmptyState
                 icon={<Megaphone size={44} />}
                 title="No announcements yet"
-                message="There is nothing new to announce right now. Check back soon — or follow your favourite PSE business."
+                message="There is nothing new to announce right now. Check back soon, or follow your favourite PSE business."
               >
                 <Link to="/businesses" className="btn btn-primary">
                   Explore our businesses

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -26,6 +26,13 @@ import {
 } from 'recharts';
 import { usePSE } from '../../lib/store';
 import { fmtDateTime, fmtMoney, fmtMonth } from '../../lib/format';
+import {
+  connectionStatusLabel,
+  fmtUsd,
+  freshnessLabel,
+  monitoringApi,
+  type MonitoringOverview,
+} from '../../lib/monitoring';
 import { EmptyState, TxnTypeBadge } from '../../components/ui';
 
 const PIE_COLORS = ['#171717', '#358192', '#6b6b6b', '#c9c9c9', '#28626F', '#444444'];
@@ -37,6 +44,20 @@ function monthKey(d: Date) {
 export default function Overview() {
   const { db, user } = usePSE();
   const currency = db.settings.currency;
+  const [monitoring, setMonitoring] = useState<MonitoringOverview | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    monitoringApi
+      .overview()
+      .then((result) => {
+        if (active) setMonitoring(result);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const totals = useMemo(() => {
     const revenue = db.transactions.filter((t) => t.type === 'revenue').reduce((s, t) => s + Number(t.amount || 0), 0);
@@ -107,7 +128,7 @@ export default function Overview() {
           <h1>Executive overview</h1>
           <p className="sub">
             Welcome back, {user?.displayName || 'Administrator'}. Every figure below is calculated from
-            records stored in PSE Businesses — nothing is estimated or invented.
+            records stored in PSE Businesses, nothing is estimated or invented.
           </p>
         </div>
         <div className="toolbar-group">
@@ -139,6 +160,22 @@ export default function Overview() {
           </div>
           <span className="kpi-value">{fmtMoney(totals.revenue, currency)}</span>
           <span className="muted small">{db.transactions.filter((t) => t.type === 'revenue').length} revenue records</span>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span className="kpi-label">Connected business revenue</span>
+            <span className="kpi-icon green"><TrendingUp size={19} /></span>
+          </div>
+          <span className="kpi-value">{fmtUsd(monitoring?.totals.companyRevenueUsd)}</span>
+          <span className="muted small">Confirmed · all connected businesses</span>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-top">
+            <span className="kpi-label">Pending payments</span>
+            <span className="kpi-icon red"><Wallet size={19} /></span>
+          </div>
+          <span className="kpi-value">{fmtUsd(monitoring?.totals.pendingUsd)}</span>
+          <span className="muted small">Awaiting confirmation</span>
         </div>
         <div className="kpi-card">
           <div className="kpi-top">
@@ -204,9 +241,64 @@ export default function Overview() {
         </div>
       </div>
 
-      <div className="split-grid">
+      <div className="panel">
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
+          <h2 style={{ margin: 0 }}>Connected businesses</h2>
+          <Link to="/dashboard/monitoring" className="btn btn-ghost btn-sm">
+            Monitoring centre <ArrowRight size={14} />
+          </Link>
+        </div>
+        <div className="table-wrap" style={{ border: 'none', boxShadow: 'none' }}>
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Business</th>
+                <th>Status</th>
+                <th style={{ textAlign: 'right' }}>People</th>
+                <th style={{ textAlign: 'right' }}>Confirmed revenue (USD)</th>
+                <th style={{ textAlign: 'right' }}>Pending (USD)</th>
+                <th>Freshness</th>
+                <th style={{ textAlign: 'right' }}>Open</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(monitoring?.connections ?? []).map((connection) => (
+                <tr key={connection.slug}>
+                  <td>
+                    <strong>{connection.shortName}</strong>
+                    <div className="muted small">{connection.sector}</div>
+                  </td>
+                  <td>
+                    <span className={`badge ${connection.status === 'connected' ? 'badge-green' : connection.status === 'needs-attention' ? 'badge-amber' : 'badge-black'}`}>
+                      {connectionStatusLabel(connection.status)}
+                    </span>
+                  </td>
+                  <td style={{ textAlign: 'right' }}>{(connection.metrics?.users.total ?? 0).toLocaleString()}</td>
+                  <td style={{ textAlign: 'right' }}>{fmtUsd(connection.metrics?.usdTotal?.companyRevenue ?? 0)}</td>
+                  <td style={{ textAlign: 'right' }}>{fmtUsd(connection.metrics?.usdTotal?.pending ?? 0)}</td>
+                  <td>{freshnessLabel(connection.freshnessMinutes)}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <Link to={`/dashboard/businesses/${connection.slug}`} className="btn btn-outline-dark btn-sm">
+                      Open
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+              {!(monitoring?.connections ?? []).length && (
+                <tr>
+                  <td colSpan={7} className="muted">
+                    Monitoring data will appear here once a business connection reports its first snapshot.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="split-grid mt-24">
         <div className="panel" style={{ marginBottom: 0 }}>
-          <h2>Revenue vs expenses — last 6 months</h2>
+          <h2>Revenue vs expenses, last 6 months</h2>
           {hasFinance ? (
             <div className="chart-box">
               <ResponsiveContainer width="100%" height="100%">
@@ -327,7 +419,7 @@ export default function Overview() {
                     <strong>{log.action}</strong>
                     <div className="muted small">
                       {log.target}
-                      {log.details ? ` — ${log.details}` : ''}
+                      {log.details ? `, ${log.details}` : ''}
                     </div>
                     <div className="muted small">{log.actorEmail}</div>
                   </span>

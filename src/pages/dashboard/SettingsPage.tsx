@@ -145,7 +145,7 @@ export default function SettingsPage() {
                     <option key={c} value={c} />
                   ))}
                 </datalist>
-                <span className="hint">ISO code, e.g. ZMW — changes money formatting everywhere</span>
+                <span className="hint">ISO code, e.g. ZMW, changes money formatting everywhere</span>
               </div>
             </div>
             <button type="submit" className="btn btn-primary" disabled={savingPlatform}>
@@ -156,8 +156,8 @@ export default function SettingsPage() {
           <div className="panel" style={{ marginBottom: 0 }}>
             <h2 style={{ color: '#8f1d1d' }}>Data controls</h2>
             <p className="muted small">
-              Export a complete JSON backup of PSE Businesses data (all collections) at any time. In Firebase
-              mode this is a convenience copy — Firestore remains the source of truth.
+              Export a JSON backup of the PSE Businesses records available to your account at any time. The
+              management database always remains the source of truth.
             </p>
             <div className="toolbar-group">
               <button type="button" className="btn btn-dark btn-sm" onClick={exportBackup}>
@@ -165,8 +165,8 @@ export default function SettingsPage() {
               </button>
             </div>
             <p className="muted small" style={{ marginTop: 12, marginBottom: 0 }}>
-              <ShieldCheck size={14} style={{ verticalAlign: '-2px' }} /> Data lives in Cloud Firestore.
-              This backup contains only records currently loaded for your account and its access permissions.
+              <ShieldCheck size={14} style={{ verticalAlign: '-2px' }} /> The backup contains only the records
+              currently available to your account and its access permissions.
             </p>
           </div>
         </div>

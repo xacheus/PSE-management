@@ -47,7 +47,7 @@ export default function BusinessDetail() {
         <div className="container">
           <div className="two-col" style={{ alignItems: 'start' }}>
             <Reveal>
-              <SafeImg src={business.image} alt={`${business.name} — ${business.sector}`} className="about-img" />
+              <SafeImg src={business.image} alt={`${business.name}, ${business.sector}`} className="about-img" />
               <div className="hero-actions" style={{ marginTop: 20 }}>
                 {business.website ? (
                   <a href={business.website} target="_blank" rel="noreferrer" className="btn btn-primary">

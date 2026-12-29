@@ -35,7 +35,7 @@ export default function Businesses() {
             <h1>Our businesses</h1>
             <p>
               Four growing companies, one enterprise. Each PSE business operates independently under its
-              own brand — explore them below.
+              own brand, explore them below.
             </p>
           </div>
         </div>
@@ -73,7 +73,7 @@ export default function Businesses() {
               {filtered.map((b, i) => (
                 <Reveal key={b.id} delay={(i % 2) * 90}>
                   <article className="card biz-card" style={{ height: '100%' }}>
-                    <SafeImg src={b.image} alt={`${b.name} — ${b.sector}`} className="biz-card-img" />
+                    <SafeImg src={b.image} alt={`${b.name}, ${b.sector}`} className="biz-card-img" />
                     <div className="biz-card-body">
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                         <span className="badge badge-black">{b.sector}</span>

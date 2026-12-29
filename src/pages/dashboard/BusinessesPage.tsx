@@ -1,6 +1,14 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { Building2, Pencil, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { Activity, Building2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { usePSE } from '../../lib/store';
+import {
+  CONNECTED_BUSINESSES,
+  connectionStatusLabel,
+  freshnessLabel,
+  monitoringApi,
+  type MonitoringOverview,
+} from '../../lib/monitoring';
 import { slugify, uid } from '../../lib/format';
 import type { Business } from '../../lib/types';
 import {
@@ -61,6 +69,25 @@ export default function BusinessesPage() {
   const [form, setForm] = useState<BusinessForm>(blankForm());
   const [busy, setBusy] = useState(false);
   const [toDelete, setToDelete] = useState<Business | null>(null);
+  const [monitoring, setMonitoring] = useState<MonitoringOverview | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    monitoringApi
+      .overview()
+      .then((result) => {
+        if (active) setMonitoring(result);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const monitored = CONNECTED_BUSINESSES.map((entry) => ({
+    ...entry,
+    connection: monitoring?.connections.find((c) => c.slug === entry.slug) || null,
+  }));
 
   const businesses = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -161,11 +188,34 @@ export default function BusinessesPage() {
 
   return (
     <>
-      <PageHead title="Business management" sub="Control the public portfolio. Changes here update the public website immediately.">
+      <PageHead title="Business management" sub="Control the public portfolio, and open any connected business to monitor its genuine records.">
         <button type="button" className="btn btn-primary btn-sm" onClick={openAdd}>
           <Plus size={16} /> Add business
         </button>
       </PageHead>
+
+      <div className="panel">
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
+          <h2 style={{ margin: 0 }}>Connected business monitoring</h2>
+          <Link to="/dashboard/integrations" className="btn btn-ghost btn-sm">Connection details</Link>
+        </div>
+        <div className="grid grid-4" style={{ marginTop: 16 }}>
+          {monitored.map((entry) => (
+            <Link
+              key={entry.slug}
+              to={`/dashboard/businesses/${entry.slug}`}
+              className="stat-cell"
+              style={{ textDecoration: 'none', color: 'inherit' }}
+            >
+              <Activity size={20} style={{ color: 'var(--brand)' }} />
+              <strong>{entry.shortName}</strong>
+              <span className="muted small">
+                {connectionStatusLabel(entry.connection?.status)} · {freshnessLabel(entry.connection?.freshnessMinutes)}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </div>
 
       <div className="toolbar">
         <div className="search-box">
@@ -212,6 +262,16 @@ export default function BusinessesPage() {
                   <td>{b.sortOrder}</td>
                   <td>
                     <div className="row-actions">
+                      {CONNECTED_BUSINESSES.some((entry) => entry.slug === b.slug) && (
+                        <Link
+                          to={`/dashboard/businesses/${b.slug}`}
+                          className="icon-btn"
+                          aria-label={`Monitor ${b.name}`}
+                          title="Open monitoring"
+                        >
+                          <Activity size={16} />
+                        </Link>
+                      )}
                       <button type="button" className="icon-btn" onClick={() => openEdit(b)} aria-label={`Edit ${b.name}`}>
                         <Pencil size={16} />
                       </button>

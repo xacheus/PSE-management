@@ -113,6 +113,64 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // ---- business monitoring (imported, read-only reporting copy) ----------
+    // These documents are written only by the server-side monitoring engine.
+    // Administrators may read them for reporting; no browser may ever create,
+    // edit or delete one, so the monitoring copy cannot be tampered with from
+    // the interface or a direct client call.
+    match /businessConnections/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /businessMetrics/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /monitoredUsers/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /paymentRecords/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /financialTransactions/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /revenueRecords/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /expenseRecords/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /monitoredSubscriptions/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /activityRecords/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /monitoredCatalogue/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /integrationHealth/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /syncJobs/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /syncState/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     // Default deny everything else.
     match /{document=**} {
       allow read, write: if false;
