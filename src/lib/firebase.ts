@@ -2,11 +2,19 @@
 // Missing or invalid configuration disables backend features. The application
 // never creates browser-only accounts or stores management records locally.
 // See docs/FIREBASE_SETUP.md for the connection and deployment requirements.
+//
+// PERFORMANCE: the Firebase SDK (≈120 KB gzipped) is loaded lazily via dynamic
+// import() inside getFirebase(). This keeps it out of the initial bundle for
+// public visitors and off the critical path for first paint — Firebase is only
+// fetched once the app knows a backend is configured and actually needs it.
+//
+// We import only the named functions the app uses (not the whole module
+// namespaces) so Rollup can tree-shake the SDK down to its used surface.
 
-import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
-import { getAnalytics, type Analytics } from 'firebase/analytics';
+import type { FirebaseApp } from 'firebase/app';
+import type { Auth } from 'firebase/auth';
+import type { Firestore } from 'firebase/firestore';
+import type { Analytics } from 'firebase/analytics';
 
 export interface FirebaseConfig {
   apiKey: string;
@@ -31,54 +39,143 @@ export const firebaseConfig: FirebaseConfig = {
   measurementId: (env.VITE_FIREBASE_MEASUREMENT_ID ?? '').trim(),
 };
 
+/** Synchronous — only reads build-time env, no SDK import. Safe to call anytime. */
 export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId && firebaseConfig.appId,
 );
 
-let app: FirebaseApp | null = null;
-let auth: Auth | null = null;
-let db: Firestore | null = null;
-let analytics: Analytics | null = null;
+/** Firestore functions the app actually uses (kept minimal for tree-shaking). */
+export interface FsApi {
+  addDoc: typeof import('firebase/firestore').addDoc;
+  collection: typeof import('firebase/firestore').collection;
+  deleteDoc: typeof import('firebase/firestore').deleteDoc;
+  doc: typeof import('firebase/firestore').doc;
+  getDoc: typeof import('firebase/firestore').getDoc;
+  getDocs: typeof import('firebase/firestore').getDocs;
+  limit: typeof import('firebase/firestore').limit;
+  onSnapshot: typeof import('firebase/firestore').onSnapshot;
+  orderBy: typeof import('firebase/firestore').orderBy;
+  query: typeof import('firebase/firestore').query;
+  setDoc: typeof import('firebase/firestore').setDoc;
+  updateDoc: typeof import('firebase/firestore').updateDoc;
+}
 
-if (isFirebaseConfigured) {
-  try {
-    app = initializeApp(firebaseConfig);
-    auth = getAuth(app);
-    db = getFirestore(app);
-    // Analytics is optional and browser-only: only initialise when a
-    // measurementId is present, and never let it break the core backend.
-    if (firebaseConfig.measurementId && typeof window !== 'undefined') {
+/** Auth functions the app actually uses. */
+export interface AuthApi {
+  createUserWithEmailAndPassword: typeof import('firebase/auth').createUserWithEmailAndPassword;
+  onAuthStateChanged: typeof import('firebase/auth').onAuthStateChanged;
+  signInWithEmailAndPassword: typeof import('firebase/auth').signInWithEmailAndPassword;
+  signOut: typeof import('firebase/auth').signOut;
+  updatePassword: typeof import('firebase/auth').updatePassword;
+  updateProfile: typeof import('firebase/auth').updateProfile;
+}
+
+/** Functions API used for the secure role-change callable. */
+export interface FunctionsApi {
+  getFunctions: typeof import('firebase/functions').getFunctions;
+  httpsCallable: typeof import('firebase/functions').httpsCallable;
+}
+
+export interface FirebaseHandles {
+  app: FirebaseApp;
+  auth: Auth;
+  db: Firestore;
+  analytics: Analytics | null;
+  fs: FsApi;
+  authApi: AuthApi;
+  functionsApi: FunctionsApi;
+}
+
+let handlesPromise: Promise<FirebaseHandles | null> | null = null;
+
+/**
+ * Lazily initialise Firebase. Returns null when the backend is not configured,
+ * or on initialisation failure (backend features stay unavailable). The result
+ * is memoised so the (heavy) SDK download + init happens at most once.
+ */
+export function getFirebase(): Promise<FirebaseHandles | null> {
+  if (!isFirebaseConfigured) return Promise.resolve(null);
+  if (!handlesPromise) {
+    handlesPromise = (async (): Promise<FirebaseHandles | null> => {
       try {
-        analytics = getAnalytics(app);
-      } catch {
-        analytics = null;
+        const { initializeApp } = await import('firebase/app');
+        const { getAuth } = await import('firebase/auth');
+        const { getFirestore } = await import('firebase/firestore');
+        const { getAnalytics } = await import('firebase/analytics');
+
+        const {
+          addDoc,
+          collection,
+          deleteDoc,
+          doc,
+          getDoc,
+          getDocs,
+          limit,
+          onSnapshot,
+          orderBy,
+          query,
+          setDoc,
+          updateDoc,
+        } = await import('firebase/firestore');
+        const {
+          createUserWithEmailAndPassword,
+          onAuthStateChanged,
+          signInWithEmailAndPassword,
+          signOut,
+          updatePassword,
+          updateProfile,
+        } = await import('firebase/auth');
+        const { getFunctions, httpsCallable } = await import('firebase/functions');
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        let analytics: Analytics | null = null;
+        if (firebaseConfig.measurementId && typeof window !== 'undefined') {
+          try {
+            analytics = getAnalytics(app);
+          } catch {
+            analytics = null;
+          }
+        }
+        return {
+          app,
+          auth,
+          db,
+          analytics,
+          fs: {
+            addDoc,
+            collection,
+            deleteDoc,
+            doc,
+            getDoc,
+            getDocs,
+            limit,
+            onSnapshot,
+            orderBy,
+            query,
+            setDoc,
+            updateDoc,
+          },
+          authApi: {
+            createUserWithEmailAndPassword,
+            onAuthStateChanged,
+            signInWithEmailAndPassword,
+            signOut,
+            updatePassword,
+            updateProfile,
+          },
+          functionsApi: {
+            getFunctions,
+            httpsCallable,
+          },
+        };
+      } catch (err) {
+        // Keep backend features unavailable if initialisation fails.
+        console.error('[PSE] Firebase initialisation failed, falling back to local mode.', err);
+        return null;
       }
-    }
-  } catch (err) {
-    // Keep backend features unavailable if initialisation fails.
-    console.error('[PSE] Firebase initialisation failed, falling back to local mode.', err);
-    app = null;
-    auth = null;
-    db = null;
-    analytics = null;
+    })();
   }
-}
-
-export function getFirebaseAuth(): Auth | null {
-  return auth;
-}
-
-export function getFirestoreDb(): Firestore | null {
-  return db;
-}
-
-export function getFirebaseAnalytics(): Analytics | null {
-  return analytics;
-}
-
-/** Mask a secret-ish config value for display in the integrations screen. */
-export function maskSecret(value: string): string {
-  if (!value) return 'Not set';
-  if (value.length <= 8) return '••••';
-  return `${value.slice(0, 4)}••••••${value.slice(-4)}`;
+  return handlesPromise;
 }

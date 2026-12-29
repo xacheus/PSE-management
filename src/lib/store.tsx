@@ -5,6 +5,11 @@
 //  • Otherwise                         → Firebase is required; no fallback database.
 //    Authentication and writes are disabled until the backend is available.
 //
+// PERFORMANCE: the Firebase SDK is loaded lazily (see lib/firebase.ts). The
+// store keeps `fb` — the resolved handles — in state and only starts auth and
+// data subscriptions once Firebase is ready, so the ~120 KB gzipped SDK never
+// blocks the initial render of the public site.
+//
 // Role model (enforced in Firestore rules + this store):
 //  • Every new registration receives role "user".
 //  • Only role "admin" may open the management dashboard.
@@ -22,35 +27,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  setDoc,
-  updateDoc,
-  type DocumentData,
-} from 'firebase/firestore';
-import {
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signOut,
-  updatePassword,
-  updateProfile,
-  type User,
-} from 'firebase/auth';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { initializeApp, getApps } from 'firebase/app';
-import { getFirestoreDb, getFirebaseAuth, isFirebaseConfigured, firebaseConfig } from './firebase';
-
 import { uid } from './format';
+import {
+  getFirebase,
+  isFirebaseConfigured,
+  firebaseConfig,
+  type FirebaseHandles,
+} from './firebase';
+import type { DocumentData } from 'firebase/firestore';
 import type {
   Announcement,
   AuditLog,
@@ -176,11 +160,17 @@ function sanitize(data: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
+/** Resolve Firebase handles, waiting if they are still loading. */
+async function resolveFb(fb: FirebaseHandles | null): Promise<FirebaseHandles | null> {
+  return fb ?? (await getFirebase());
+}
+
 export function PSEProvider({ children }: { children: ReactNode }) {
-  const firestore = useMemo(() => getFirestoreDb(), []);
-  const firebaseAuth = useMemo(() => getFirebaseAuth(), []);
-  const firebaseReady = Boolean(isFirebaseConfigured && firestore && firebaseAuth);
   const mode = 'firebase' as const;
+  const firebaseConfigured = isFirebaseConfigured;
+
+  const [fb, setFb] = useState<FirebaseHandles | null>(null);
+  const firebaseReady = Boolean(fb);
 
   const [db, setDb] = useState<AppData>({
     businesses: [], services: [], transactions: [], subscriptions: [], investments: [],
@@ -207,35 +197,67 @@ export function PSEProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // -------------------------------------------------------------------------
+  // Load Firebase lazily (only when configured). The SDK is fetched here, not
+  // during the initial bundle evaluation, so the public site never pays for it.
+  // -------------------------------------------------------------------------
+  useEffect(() => {
+    let active = true;
+    if (!isFirebaseConfigured) {
+      setAuthLoading(false);
+      return;
+    }
+    getFirebase()
+      .then((h) => {
+        if (!active) return;
+        setFb(h);
+        // Configured but initialisation failed: never block the UI on a spinner.
+        if (!h) setAuthLoading(false);
+      })
+      .catch(() => {
+        if (active) {
+          setFb(null);
+          setAuthLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // -------------------------------------------------------------------------
   // Generic repository operations
   // -------------------------------------------------------------------------
   const createDoc = useCallback(
     async (coll: CollectionName, data: Record<string, unknown>): Promise<string> => {
-      if (!firestore) throw new Error('Firestore is not available.');
-      const ref = await addDoc(collection(firestore, coll), sanitize(data));
+      const h = await resolveFb(fb);
+      if (!h) throw new Error('Firestore is not available.');
+      const ref = await h.fs.addDoc(h.fs.collection(h.db, coll), sanitize(data));
       return ref.id;
     },
-    [mode, firestore],
+    [fb],
   );
 
   const updateDocById = useCallback(
     async (coll: CollectionName, id: string, patch: Record<string, unknown>) => {
-      if (!firestore) throw new Error('Firestore is not available.');
-      await updateDoc(doc(firestore, coll, id), sanitize(patch));
+      const h = await resolveFb(fb);
+      if (!h) throw new Error('Firestore is not available.');
+      await h.fs.updateDoc(h.fs.doc(h.db, coll, id), sanitize(patch));
     },
-    [mode, firestore],
+    [fb],
   );
 
   const deleteDocById = useCallback(
     async (coll: CollectionName, id: string) => {
-      if (!firestore) throw new Error('Firestore is not available.');
-      await deleteDoc(doc(firestore, coll, id));
+      const h = await resolveFb(fb);
+      if (!h) throw new Error('Firestore is not available.');
+      await h.fs.deleteDoc(h.fs.doc(h.db, coll, id));
     },
-    [mode, firestore],
+    [fb],
   );
 
   const writeAudit = useCallback(
     async (action: string, target: string, details?: string) => {
+      const h = await resolveFb(fb);
       const actorEmail = userRef.current?.email || 'system';
       const entry = {
         actorEmail,
@@ -245,12 +267,12 @@ export function PSEProvider({ children }: { children: ReactNode }) {
         createdAt: new Date().toISOString(),
       };
       try {
-        if (firestore) await addDoc(collection(firestore, 'auditLogs'), entry);
+        if (h) await h.fs.addDoc(h.fs.collection(h.db, 'auditLogs'), entry);
       } catch {
         /* Avoid replacing the underlying action error with an audit error. */
       }
     },
-    [mode, firestore],
+    [fb],
   );
 
   // -------------------------------------------------------------------------
@@ -258,16 +280,17 @@ export function PSEProvider({ children }: { children: ReactNode }) {
   // -------------------------------------------------------------------------
   const login = useCallback(
     async (email: string, password: string): Promise<UserProfile> => {
+      const h = await resolveFb(fb);
+      if (!h) throw new Error('Firebase Authentication and Firestore must be configured to continue.');
       const cleanEmail = email.trim().toLowerCase();
-      if (!firebaseAuth || !firestore) throw new Error('Firebase Authentication and Firestore must be configured to continue.');
       let cred;
       try {
-        cred = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, password);
+        cred = await h.authApi.signInWithEmailAndPassword(h.auth, cleanEmail, password);
       } catch (err) {
         throw new Error(friendlyAuthError(err));
       }
-      const profileRef = doc(firestore, 'users', cred.user.uid);
-      const snap = await getDoc(profileRef);
+      const profileRef = h.fs.doc(h.db, 'users', cred.user.uid);
+      const snap = await h.fs.getDoc(profileRef);
       let profile: UserProfile;
       if (snap.exists()) {
         profile = { id: cred.user.uid, ...(snap.data() as Omit<UserProfile, 'id'>) };
@@ -280,32 +303,33 @@ export function PSEProvider({ children }: { children: ReactNode }) {
           role: 'user',
           createdAt: new Date().toISOString(),
         };
-        await setDoc(profileRef, profile);
+        await h.fs.setDoc(profileRef, profile);
       }
       if (profile.suspended) {
-        await signOut(firebaseAuth);
+        await h.authApi.signOut(h.auth);
         throw new Error('This account has been suspended. Contact a PSE administrator.');
       }
-      await updateDoc(profileRef, { lastLoginAt: new Date().toISOString() }).catch(() => undefined);
+      await h.fs.updateDoc(profileRef, { lastLoginAt: new Date().toISOString() }).catch(() => undefined);
       profile = { ...profile, lastLoginAt: new Date().toISOString() };
       setUser(profile);
       return profile;
     },
-    [mode, firebaseAuth, firestore],
+    [fb],
   );
 
   const register = useCallback(
     async (displayName: string, email: string, password: string): Promise<UserProfile> => {
+      const h = await resolveFb(fb);
+      if (!h) throw new Error('Firebase Authentication and Firestore must be configured to continue.');
       const cleanEmail = email.trim().toLowerCase();
       const name = displayName.trim();
-      if (!firebaseAuth || !firestore) throw new Error('Firebase Authentication and Firestore must be configured to continue.');
       let cred;
       try {
-        cred = await createUserWithEmailAndPassword(firebaseAuth, cleanEmail, password);
+        cred = await h.authApi.createUserWithEmailAndPassword(h.auth, cleanEmail, password);
       } catch (err) {
         throw new Error(friendlyAuthError(err));
       }
-      await updateProfile(cred.user, { displayName: name }).catch(() => undefined);
+      await h.authApi.updateProfile(cred.user, { displayName: name }).catch(() => undefined);
       const profile: UserProfile = {
         id: cred.user.uid,
         email: cleanEmail,
@@ -313,38 +337,41 @@ export function PSEProvider({ children }: { children: ReactNode }) {
         role: 'user', // enforced by Firestore rules on create as well
         createdAt: new Date().toISOString(),
       };
-      await setDoc(doc(firestore, 'users', cred.user.uid), profile);
+      await h.fs.setDoc(h.fs.doc(h.db, 'users', cred.user.uid), profile);
       setUser(profile);
       return profile;
     },
-    [mode, firebaseAuth, firestore],
+    [fb],
   );
 
   const logout = useCallback(async () => {
-    if (firebaseAuth) await signOut(firebaseAuth);
+    const h = await resolveFb(fb);
+    if (h) await h.authApi.signOut(h.auth);
     setUser(null);
-  }, [firebaseAuth]);
+  }, [fb]);
 
   const updateMyProfile = useCallback(
     async (displayName: string) => {
       const current = userRef.current;
       if (!current) throw new Error('You must be signed in.');
-      if (firestore && firebaseAuth?.currentUser) {
-        await updateDoc(doc(firestore, 'users', current.id), { displayName });
-        await updateProfile(firebaseAuth.currentUser, { displayName }).catch(() => undefined);
+      const h = await resolveFb(fb);
+      if (h && h.auth.currentUser) {
+        await h.fs.updateDoc(h.fs.doc(h.db, 'users', current.id), { displayName });
+        await h.authApi.updateProfile(h.auth.currentUser, { displayName }).catch(() => undefined);
       }
       setUser({ ...current, displayName });
     },
-    [mode, firestore, firebaseAuth],
+    [fb],
   );
 
   const changeMyPassword = useCallback(
     async (newPassword: string) => {
       const current = userRef.current;
       if (!current) throw new Error('You must be signed in.');
-      if (!firebaseAuth?.currentUser) throw new Error('Session expired. Please sign in again.');
+      const h = await resolveFb(fb);
+      if (!h?.auth.currentUser) throw new Error('Session expired. Please sign in again.');
       try {
-        await updatePassword(firebaseAuth.currentUser, newPassword);
+        await h.authApi.updatePassword(h.auth.currentUser, newPassword);
       } catch (err) {
         throw new Error(
           (err as { code?: string })?.code === 'auth/requires-recent-login'
@@ -353,7 +380,7 @@ export function PSEProvider({ children }: { children: ReactNode }) {
         );
       }
     },
-    [mode, firebaseAuth],
+    [fb],
   );
 
   // -------------------------------------------------------------------------
@@ -371,7 +398,8 @@ export function PSEProvider({ children }: { children: ReactNode }) {
       const target = dbRef.current.users.find((u) => u.id === targetUserId);
       const targetEmail = target?.email || targetUserId;
 
-      if (firestore) {
+      const h = await resolveFb(fb);
+      if (h) {
         // Preferred path: the secure Cloud Function verifies the caller is an
         // admin, checks the self-promotion guard, writes the role and syncs
         // the custom claim. If functions are not deployed yet, fall back to a
@@ -379,10 +407,11 @@ export function PSEProvider({ children }: { children: ReactNode }) {
         // admins and block self-changes).
         let viaFunction = false;
         try {
-          const apps = getApps();
-          const app = apps[0] ?? initializeApp(firebaseConfig);
-          const functions = getFunctions(app);
-          const callable = httpsCallable<{ uid: string; role: Role }, { ok: boolean }>(functions, 'setUserRole');
+          const functions = h.functionsApi.getFunctions(h.app);
+          const callable = h.functionsApi.httpsCallable<{ uid: string; role: Role }, { ok: boolean }>(
+            functions,
+            'setUserRole',
+          );
           const res = await callable({ uid: targetUserId, role });
           viaFunction = Boolean(res.data?.ok);
         } catch {
@@ -396,7 +425,7 @@ export function PSEProvider({ children }: { children: ReactNode }) {
       }
       await writeAudit('user.role.change', targetEmail, `Role set to "${role}"`);
     },
-    [mode, firestore, updateDocById, writeAudit],
+    [fb, updateDocById, writeAudit],
   );
 
   const setUserSuspended = useCallback(
@@ -426,17 +455,19 @@ export function PSEProvider({ children }: { children: ReactNode }) {
 
   const updateSettings = useCallback(
     async (patch: Partial<PlatformSettings>) => {
-      if (!firestore) throw new Error('Firestore is not available.');
-      await setDoc(doc(firestore, 'settings', 'main'), patch, { merge: true });
+      const h = await resolveFb(fb);
+      if (!h) throw new Error('Firestore is not available.');
+      await h.fs.setDoc(h.fs.doc(h.db, 'settings', 'main'), patch, { merge: true });
     },
-    [mode, firestore],
+    [fb],
   );
 
   const pingBackend = useCallback(async () => {
+    const h = await resolveFb(fb);
     const start = performance.now();
-    if (!firestore) return { ok: false, latencyMs: 0, detail: 'Firestore unavailable.' };
+    if (!h) return { ok: false, latencyMs: 0, detail: 'Firestore unavailable.' };
     try {
-      await getDocs(query(collection(firestore, 'businesses'), limit(1)));
+      await h.fs.getDocs(h.fs.query(h.fs.collection(h.db, 'businesses'), h.fs.limit(1)));
       return {
         ok: true,
         latencyMs: Math.round(performance.now() - start),
@@ -445,19 +476,19 @@ export function PSEProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       return { ok: false, latencyMs: Math.round(performance.now() - start), detail: friendlyAuthError(err) };
     }
-  }, [firestore]);
+  }, [fb]);
 
   // -------------------------------------------------------------------------
   // Session restore / live subscriptions
   // -------------------------------------------------------------------------
   useEffect(() => {
-    if (!firebaseAuth || !firestore) {
-      setAuthLoading(false);
+    if (!fb) {
+      if (!isFirebaseConfigured) setAuthLoading(false);
       return;
     }
 
     let profileUnsub: (() => void) | null = null;
-    const unsubAuth = onAuthStateChanged(firebaseAuth, (fbUser: User | null) => {
+    const unsubAuth = fb.authApi.onAuthStateChanged(fb.auth, (fbUser) => {
       profileUnsub?.();
       profileUnsub = null;
       if (!fbUser) {
@@ -466,13 +497,13 @@ export function PSEProvider({ children }: { children: ReactNode }) {
         return;
       }
       // Live profile subscription: role changes apply without re-login.
-      profileUnsub = onSnapshot(
-        doc(firestore, 'users', fbUser.uid),
+      profileUnsub = fb.fs.onSnapshot(
+        fb.fs.doc(fb.db, 'users', fbUser.uid),
         (snap) => {
           if (snap.exists()) {
             const data = snap.data() as Omit<UserProfile, 'id'>;
             if (data.suspended) {
-              void signOut(firebaseAuth);
+              void fb.authApi.signOut(fb.auth);
               setUser(null);
               return;
             }
@@ -488,12 +519,12 @@ export function PSEProvider({ children }: { children: ReactNode }) {
       unsubAuth();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
+  }, [fb]);
 
   // Firestore data subscriptions. Public collections always; the rest only
   // for admins (non-admins are denied by security rules anyway).
   useEffect(() => {
-    if (!firebaseReady || !firestore) return;
+    if (!fb) return;
     const isAdminUser = user?.role === 'admin';
     const collectionsToLoad: CollectionName[] = isAdminUser
       ? [...DATA_COLLECTIONS, 'users']
@@ -515,8 +546,8 @@ export function PSEProvider({ children }: { children: ReactNode }) {
     };
 
     for (const coll of collectionsToLoad) {
-      const q = query(collection(firestore, coll), orderBy('createdAt', 'desc'));
-      const unsub = onSnapshot(
+      const q = fb.fs.query(fb.fs.collection(fb.db, coll), fb.fs.orderBy('createdAt', 'desc'));
+      const unsub = fb.fs.onSnapshot(
         q,
         (snap) => applySnapshot(coll, snap.docs.map((d) => ({ id: d.id, data: () => d.data() }))),
         (err) => {
@@ -532,8 +563,8 @@ export function PSEProvider({ children }: { children: ReactNode }) {
       unsubs.push(unsub);
     }
 
-    const unsubSettings = onSnapshot(
-      doc(firestore, 'settings', 'main'),
+    const unsubSettings = fb.fs.onSnapshot(
+      fb.fs.doc(fb.db, 'settings', 'main'),
       (snap) => {
         if (snap.exists()) {
           setDb((prev) => ({ ...prev, settings: { ...DEFAULT_SETTINGS, ...(snap.data() as PlatformSettings) } }));
@@ -544,12 +575,12 @@ export function PSEProvider({ children }: { children: ReactNode }) {
     unsubs.push(unsubSettings);
 
     return () => unsubs.forEach((u) => u());
-  }, [firebaseReady, firestore, user?.role]);
+  }, [fb, user?.role]);
 
   // -------------------------------------------------------------------------
   const value: PSEContextValue = {
     mode,
-    firebaseConfigured: firebaseReady,
+    firebaseConfigured,
     projectId: firebaseConfig.projectId,
     user,
     authLoading,

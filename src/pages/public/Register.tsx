@@ -74,7 +74,7 @@ export default function Register() {
   return (
     <div className="auth-shell">
       <div className="auth-card page-transition">
-        <img src="/images/logo.png" alt="PSE Businesses logo" className="auth-logo" />
+        <img src="/images/logo.webp" alt="PSE Businesses logo" width={72} height={72} decoding="async" className="auth-logo" />
         <h1>Create your account</h1>
         <p className="muted mb-24">
           Register once for PSE Businesses. New accounts always start with the standard user role.

@@ -24,11 +24,11 @@ import {
 } from '../../components/ui';
 
 const IMAGE_PRESETS = [
-  { label: 'Corporate team (hero)', value: '/images/hero.jpg' },
-  { label: 'Xacheus community', value: '/images/xacheus.jpg' },
-  { label: 'SeedwelHub marketplace', value: '/images/seedwelhub.jpg' },
-  { label: 'CMT delivery & logistics', value: '/images/cmt.jpg' },
-  { label: 'AI Secretary automation', value: '/images/ai-secretary.jpg' },
+  { label: 'Corporate team (hero)', value: '/images/hero.webp' },
+  { label: 'Xacheus community', value: '/images/xacheus.webp' },
+  { label: 'SeedwelHub marketplace', value: '/images/seedwelhub.webp' },
+  { label: 'CMT delivery & logistics', value: '/images/cmt.webp' },
+  { label: 'AI Secretary automation', value: '/images/ai-secretary.webp' },
 ];
 
 interface BusinessForm {

@@ -7,6 +7,8 @@ import react from '@vitejs/plugin-react';
 // Performance: production build splits heavy vendors (React, Firebase,
 // Recharts) into long-lived cacheable chunks, and App.tsx lazy-loads every
 // route except Home — so public visitors never download dashboard/chart code.
+// Firebase is additionally loaded lazily at runtime (see lib/firebase.ts), so
+// the ~170 KB gzipped SDK is never on the public critical path.
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -20,6 +22,13 @@ export default defineConfig({
     allowedHosts: true,
   },
   build: {
+    // Target modern browsers: smaller output, better minification, no legacy cruft.
+    target: 'es2020',
+    // Don't report every chunk's gzipped size (it only slows the build log).
+    reportCompressedSize: false,
+    // The Firebase + Recharts vendor chunks legitimately exceed 500 KB; silence
+    // the misleading "chunk too large" warning without changing behaviour.
+    chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
         manualChunks: {

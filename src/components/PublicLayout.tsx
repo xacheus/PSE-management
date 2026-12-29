@@ -15,7 +15,7 @@ const NAV = [
 export function Brand({ dark = false }: { dark?: boolean }) {
   return (
     <span className="brand-lockup" aria-label="PSE Businesses">
-      <img src="/images/logo-transparent.png" alt="" className="brand-logo" />
+      <img src="/images/logo-transparent.webp" alt="" width={42} height={42} decoding="async" className="brand-logo" />
       <span className="brand-mark">
         <span className="pse" style={dark ? { color: '#171717' } : undefined}>
           PSE<span> Businesses</span>
