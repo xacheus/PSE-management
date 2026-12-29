@@ -86,10 +86,10 @@ src/
   components/  public & dashboard layouts, shared UI (modal, fields, badges)
   pages/public/     home, about, businesses, services, announcements, contact, auth
   pages/dashboard/  overview, finance, users, reports, monitoring, integrations…
-functions/     setUserRole + onMessageCreated + aiSecretaryStatus (deploy with Firebase tools)
+functions/     setUserRole + onMessageCreated + aiSecretaryStatus + businessMonitoringStatus (deploy with Firebase tools)
 firestore.rules  database-level security (roles, no self-promotion)
 public/images/ current brand assets and optional business photography
-docs/          FIREBASE_SETUP.md · AI_SECRETARY_SETUP.md (environment variables)
+docs/          FIREBASE_SETUP.md · AI_SECRETARY_SETUP.md · MONITORING_SETUP.md (environment variables)
 ```
 
 ## Deployment on Vercel
@@ -101,6 +101,12 @@ docs/          FIREBASE_SETUP.md · AI_SECRETARY_SETUP.md (environment variables
   six `VITE_FIREBASE_*` variables from `.env.example` with the values from your Firebase project's
   web app config, then **redeploy** (Vite embeds env values at build time). Without them the
   deployment disables authentication and database operations until valid configuration is supplied.
+- **Business monitoring service-account keys (server-only secrets):** per-business monitoring
+  credentials are named `PSE_XACHEUS_SERVICE_ACCOUNT_KEY`, `PSE_SEEDWELHUB_SERVICE_ACCOUNT_KEY`,
+  `PSE_CMT_SERVICE_ACCOUNT_KEY` and `PSE_AI_SECRETARY_SERVICE_ACCOUNT_KEY`, set only in the
+  functions environment (`functions/.env.example` / Secret Manager) — never as client/`VITE_`
+  variables. Dashboard → System monitoring reports each one as configured/valid via the admin-only
+  `businessMonitoringStatus` function. See [`docs/MONITORING_SETUP.md`](docs/MONITORING_SETUP.md).
 - **AI Secretary variables (optional, disabled by default):** add the public `VITE_AI_SECRETARY_*`
   variables from `.env.example` (`VITE_AI_SECRETARY_ENABLED`, `VITE_AI_SECRETARY_ENDPOINT_URL`,
   `VITE_AI_SECRETARY_MODEL`) to enable the AI Secretary client in a build. The provider API key is

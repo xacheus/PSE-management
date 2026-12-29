@@ -51,6 +51,7 @@ import { initializeApp, getApps } from 'firebase/app';
 import { getFirestoreDb, getFirebaseAuth, isFirebaseConfigured, firebaseConfig } from './firebase';
 
 import { uid } from './format';
+import type { BusinessServiceAccountStatus } from './monitoring';
 import type {
   Announcement,
   AuditLog,
@@ -154,6 +155,11 @@ interface PSEContextValue {
   submitContactMessage: (data: { name: string; email: string; subject: string; body: string }) => Promise<void>;
   updateSettings: (patch: Partial<PlatformSettings>) => Promise<void>;
   pingBackend: () => Promise<{ ok: boolean; latencyMs: number; detail: string }>;
+  // Server-side-only check of the PSE_<BUSINESS>_SERVICE_ACCOUNT_KEY monitoring
+  // keys via the admin-only Cloud Function. Returns null when functions are
+  // unavailable (not deployed / signed out) — the browser can never read
+  // those server env vars itself, and never receives key material.
+  fetchBusinessMonitoringStatus: () => Promise<BusinessServiceAccountStatus[] | null>;
 
   toasts: ToastItem[];
   toast: (message: string, kind?: ToastItem['kind']) => void;
@@ -447,6 +453,25 @@ export function PSEProvider({ children }: { children: ReactNode }) {
     }
   }, [firestore]);
 
+  const fetchBusinessMonitoringStatus = useCallback(async (): Promise<BusinessServiceAccountStatus[] | null> => {
+    if (!firestore) return null;
+    try {
+      const apps = getApps();
+      const app = apps[0] ?? initializeApp(firebaseConfig);
+      const functions = getFunctions(app);
+      const callable = httpsCallable<
+        Record<string, never>,
+        { ok: boolean; businesses: BusinessServiceAccountStatus[] }
+      >(functions, 'businessMonitoringStatus');
+      const res = await callable({});
+      return res.data?.businesses ?? null;
+    } catch {
+      // Functions not deployed yet, or caller is not an admin — the dedicated
+      // monitoring keys are server-only, so there is no client-side fallback.
+      return null;
+    }
+  }, [firestore]);
+
   // -------------------------------------------------------------------------
   // Session restore / live subscriptions
   // -------------------------------------------------------------------------
@@ -569,6 +594,7 @@ export function PSEProvider({ children }: { children: ReactNode }) {
     submitContactMessage,
     updateSettings,
     pingBackend,
+    fetchBusinessMonitoringStatus,
     toasts,
     toast,
     dismissToast,

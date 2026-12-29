@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Activity, RefreshCw } from 'lucide-react';
 import { usePSE } from '../../lib/store';
 import { aiSecretaryConfig, getAiSecretaryStatus } from '../../lib/aiSecretary';
+import { BUSINESS_SERVICE_ACCOUNTS, type BusinessServiceAccountStatus } from '../../lib/monitoring';
 import { fmtDateTime } from '../../lib/format';
 import { PageHead } from '../../components/ui';
 
@@ -12,16 +13,21 @@ interface HealthRow {
 }
 
 export default function MonitoringPage() {
-  const { db, user, projectId, pingBackend } = usePSE();
+  const { db, user, projectId, pingBackend, fetchBusinessMonitoringStatus } = usePSE();
   const [ping, setPing] = useState<{ ok: boolean; latencyMs: number; detail: string } | null>(null);
+  const [businessKeys, setBusinessKeys] = useState<BusinessServiceAccountStatus[] | null>(null);
   const [running, setRunning] = useState(false);
   const [ranAt, setRanAt] = useState<string>('');
 
   const runChecks = async () => {
     setRunning(true);
     try {
-      const result = await pingBackend();
+      // The per-business PSE_<BUSINESS>_SERVICE_ACCOUNT_KEY values are
+      // server-only env vars; the admin-only Cloud Function reports their
+      // configured/valid state without ever returning key material.
+      const [result, keys] = await Promise.all([pingBackend(), fetchBusinessMonitoringStatus()]);
       setPing(result);
+      setBusinessKeys(keys);
       setRanAt(new Date().toISOString());
     } finally {
       setRunning(false);
@@ -50,6 +56,36 @@ export default function MonitoringPage() {
 
   const aiSecretaryStatus = getAiSecretaryStatus();
 
+  const businessKeyRows: HealthRow[] = BUSINESS_SERVICE_ACCOUNTS.map((b) => {
+    const found = businessKeys?.find((k) => k.business === b.slug);
+    if (!businessKeys) {
+      return {
+        label: `${b.label} monitoring key`,
+        status: 'warn',
+        detail: `Not checked yet — run checks to ask the server. Set ${b.envVar} in the functions environment (server-only).`,
+      };
+    }
+    if (!found?.configured) {
+      return {
+        label: `${b.label} monitoring key`,
+        status: 'warn',
+        detail: `Not set — add ${b.envVar} to functions/.env (or Secret Manager), then redeploy functions.`,
+      };
+    }
+    if (!found.validFormat) {
+      return {
+        label: `${b.label} monitoring key`,
+        status: 'bad',
+        detail: `${b.envVar} is set but does not parse as a service-account JSON key (raw single-line JSON or base64).`,
+      };
+    }
+    return {
+      label: `${b.label} monitoring key`,
+      status: 'ok',
+      detail: `Configured on the server (${b.envVar}); key format valid and never exposed to the browser.`,
+    };
+  });
+
   const rows: HealthRow[] = [
     {
       label: 'Backend connection',
@@ -58,7 +94,7 @@ export default function MonitoringPage() {
         ? `${ping.detail} Round trip: ${ping.latencyMs} ms.`
         : 'Not tested yet.',
     },
-
+    ...businessKeyRows,
     {
       label: 'AI Secretary',
       status: aiSecretaryStatus === 'configured' ? 'ok' : 'warn',
@@ -168,6 +204,14 @@ export default function MonitoringPage() {
               <div>
                 <dt>Backend</dt>
                 <dd>{projectId ? `Firebase · ${projectId}` : 'Firebase not configured'}</dd>
+              </div>
+              <div>
+                <dt>Business monitoring keys</dt>
+                <dd>
+                  {businessKeys === null
+                    ? 'Not checked yet (server-side)'
+                    : `${businessKeys.filter((k) => k.configured && k.validFormat).length}/${BUSINESS_SERVICE_ACCOUNTS.length} configured`}
+                </dd>
               </div>
               <div>
                 <dt>AI Secretary</dt>
