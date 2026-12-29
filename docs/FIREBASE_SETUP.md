@@ -126,6 +126,11 @@ firebase deploy --only hosting
 work. Any static host works too — just ensure history-API fallback to `index.html`, and set the same
 `VITE_FIREBASE_*` values in that host's environment settings before building.
 
+**On Vercel:** the repo includes `vercel.json` (SPA rewrite). In the Vercel project settings add the
+six `VITE_FIREBASE_*` environment variables (Production — and Preview if desired), redeploy so the
+values are baked into the build, and add your Vercel domain under Firebase console →
+Authentication → Settings → Authorized domains.
+
 ---
 
 ## Collection reference

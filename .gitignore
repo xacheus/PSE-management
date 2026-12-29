@@ -12,3 +12,5 @@ functions/node_modules/
 *.local
 
 *.tsbuildinfo
+
+.vercel/

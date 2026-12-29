@@ -92,6 +92,20 @@ public/images/ temporary photography (replace with licensed brand imagery later)
 docs/          FIREBASE_SETUP.md
 ```
 
+## Deployment on Vercel
+
+- **Framework:** Vite (auto-detected) · **Build command:** `npm run build` · **Output:** `dist`
+- `vercel.json` in the repo root provides the SPA history rewrite, so deep links such as
+  `/dashboard` and `/businesses/xacheus` work correctly.
+- **Environment variables (required for Firebase mode):** in the Vercel project settings add the
+  six `VITE_FIREBASE_*` variables from `.env.example` with the values from your Firebase project's
+  web app config, then **redeploy** (Vite embeds env values at build time). Without them the
+  deployment runs in clearly-labelled local demo mode.
+- **Firebase authorized domains:** add your Vercel domain (and custom domain, if any) under
+  Firebase console → Authentication → Settings → Authorized domains.
+- After the first deployed build: register an account, set its `role` to `admin` once in Firestore
+  (`users/{uid}`), sign in, and seed the founding portfolio from Dashboard → Businesses.
+
 ## Roadmap note
 
 Official logo and detailed branding will be introduced in a later development phase; photography in
