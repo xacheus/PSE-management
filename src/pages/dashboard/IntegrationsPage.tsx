@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { usePSE } from '../../lib/store';
 import { firebaseConfig, maskSecret } from '../../lib/firebase';
-import { aiSecretaryConfig, getAiSecretaryStatus } from '../../lib/aiSecretary';
+import { aiSecretaryConfig, getAiSecretaryStatus, isAiSecretaryFirebaseConfigured } from '../../lib/aiSecretary';
+import { isAiSecretaryFirebaseReady, getAiSecretaryAnalytics } from '../../lib/aiSecretaryFirebase';
 import { PageHead } from '../../components/ui';
 
 interface PingResult {
@@ -225,6 +226,26 @@ export default function IntegrationsPage() {
           <div>
             <dt>Model (<code>VITE_AI_SECRETARY_MODEL</code>)</dt>
             <dd>{aiSecretaryConfig.model || 'Server default (AI_SECRETARY_MODEL)'}</dd>
+          </div>
+          <div>
+            <dt>Firebase project (<code>VITE_AI_SECRETARY_FIREBASE_*</code>)</dt>
+            <dd>
+              {isAiSecretaryFirebaseConfigured
+                ? `${aiSecretaryConfig.firebase.projectId}${aiSecretaryConfig.firebase.dedicated ? ' (dedicated)' : ' (main project fallback)'}`
+                : '— not set —'}
+            </dd>
+          </div>
+          <div>
+            <dt>Firebase app / Analytics</dt>
+            <dd>
+              {isAiSecretaryFirebaseReady()
+                ? `Initialised${getAiSecretaryAnalytics() ? ' · Analytics on' : ' · Analytics off'}`
+                : 'Not initialised'}
+            </dd>
+          </div>
+          <div>
+            <dt>API key (masked)</dt>
+            <dd>{maskSecret(aiSecretaryConfig.firebase.apiKey)}</dd>
           </div>
         </dl>
         <p className="muted small" style={{ margin: 0 }}>

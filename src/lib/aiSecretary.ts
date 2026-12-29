@@ -13,9 +13,29 @@
 //     (`AI_SECRETARY_API_KEY`). Those never reach the browser. See
 //     functions/.env.example and docs/AI_SECRETARY_SETUP.md.
 //
+// AI Secretary also has its own Firebase project (web app config below).
+// The `VITE_AI_SECRETARY_FIREBASE_*` variables hold that project's public
+// web config (project identifiers, not secrets — same class as the main
+// `VITE_FIREBASE_*` values). When they are empty, AI Secretary falls back
+// to the main `VITE_FIREBASE_*` values, so a single-project setup needs
+// no duplication. The dedicated app is initialised in
+// aiSecretaryFirebase.ts (named app "ai-secretary" + Analytics).
+//
 // Both tiers default to OFF / unset, so AI Secretary stays disabled until an
 // administrator explicitly configures it — exactly like Firebase: missing
 // values disable the feature instead of falling back to anything invented.
+
+export interface AiSecretaryFirebaseConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  storageBucket: string;
+  messagingSenderId: string;
+  appId: string;
+  measurementId: string;
+  /** True when the values came from VITE_AI_SECRETARY_FIREBASE_* (dedicated project). */
+  dedicated: boolean;
+}
 
 export interface AiSecretaryConfig {
   /** Master switch for the browser UI (`VITE_AI_SECRETARY_ENABLED`). */
@@ -32,6 +52,8 @@ export interface AiSecretaryConfig {
    * A model name is not a secret, so it is safe to set from the browser.
    */
   model: string;
+  /** AI Secretary's own Firebase web config (dedicated or main-project fallback). */
+  firebase: AiSecretaryFirebaseConfig;
 }
 
 export type AiSecretaryStatus = 'disabled' | 'missing-endpoint' | 'configured';
@@ -49,11 +71,49 @@ function normalizeUrl(value: string | undefined): string {
   return (value ?? '').trim().replace(/\/+$/, '');
 }
 
+/**
+ * Resolve AI Secretary's Firebase web config.
+ * Prefers the dedicated `VITE_AI_SECRETARY_FIREBASE_*` values; falls back
+ * per-field to the main `VITE_FIREBASE_*` values so a single-project
+ * deployment only needs to set one set. `dedicated` is true only when
+ * the dedicated projectId is set.
+ */
+function resolveAiSecretaryFirebase(): AiSecretaryFirebaseConfig {
+  const pick = (dedicated: string | undefined, main: string | undefined) =>
+    (dedicated ?? '').trim() || (main ?? '').trim();
+  const dedicatedProjectId = (env.VITE_AI_SECRETARY_FIREBASE_PROJECT_ID ?? '').trim();
+  return {
+    apiKey: pick(env.VITE_AI_SECRETARY_FIREBASE_API_KEY, env.VITE_FIREBASE_API_KEY),
+    authDomain: pick(env.VITE_AI_SECRETARY_FIREBASE_AUTH_DOMAIN, env.VITE_FIREBASE_AUTH_DOMAIN),
+    projectId: pick(env.VITE_AI_SECRETARY_FIREBASE_PROJECT_ID, env.VITE_FIREBASE_PROJECT_ID),
+    storageBucket: pick(env.VITE_AI_SECRETARY_FIREBASE_STORAGE_BUCKET, env.VITE_FIREBASE_STORAGE_BUCKET),
+    messagingSenderId: pick(
+      env.VITE_AI_SECRETARY_FIREBASE_MESSAGING_SENDER_ID,
+      env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    ),
+    appId: pick(env.VITE_AI_SECRETARY_FIREBASE_APP_ID, env.VITE_FIREBASE_APP_ID),
+    measurementId: pick(
+      env.VITE_AI_SECRETARY_FIREBASE_MEASUREMENT_ID,
+      env.VITE_FIREBASE_MEASUREMENT_ID,
+    ),
+    dedicated: Boolean(dedicatedProjectId),
+  };
+}
+
 export const aiSecretaryConfig: AiSecretaryConfig = {
   enabled: parseEnvBoolean(env.VITE_AI_SECRETARY_ENABLED),
   endpointUrl: normalizeUrl(env.VITE_AI_SECRETARY_ENDPOINT_URL),
   model: (env.VITE_AI_SECRETARY_MODEL ?? '').trim(),
+  firebase: resolveAiSecretaryFirebase(),
 };
+
+/** True when AI Secretary has a complete Firebase web config. */
+export const isAiSecretaryFirebaseConfigured: boolean = Boolean(
+  aiSecretaryConfig.firebase.apiKey &&
+    aiSecretaryConfig.firebase.authDomain &&
+    aiSecretaryConfig.firebase.projectId &&
+    aiSecretaryConfig.firebase.appId,
+);
 
 /** True when the browser has everything it needs to reach AI Secretary. */
 export const isAiSecretaryConfigured: boolean = aiSecretaryConfig.enabled && Boolean(aiSecretaryConfig.endpointUrl);

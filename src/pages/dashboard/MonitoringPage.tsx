@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Activity, RefreshCw } from 'lucide-react';
 import { usePSE } from '../../lib/store';
-import { aiSecretaryConfig, getAiSecretaryStatus } from '../../lib/aiSecretary';
+import { aiSecretaryConfig, getAiSecretaryStatus, isAiSecretaryFirebaseConfigured } from '../../lib/aiSecretary';
+import { isAiSecretaryFirebaseReady } from '../../lib/aiSecretaryFirebase';
 import { BUSINESS_SERVICE_ACCOUNTS, type BusinessServiceAccountStatus } from '../../lib/monitoring';
 import { fmtDateTime } from '../../lib/format';
 import { PageHead } from '../../components/ui';
@@ -97,13 +98,20 @@ export default function MonitoringPage() {
     ...businessKeyRows,
     {
       label: 'AI Secretary',
-      status: aiSecretaryStatus === 'configured' ? 'ok' : 'warn',
+      status: aiSecretaryStatus === 'configured' && isAiSecretaryFirebaseReady() ? 'ok' : 'warn',
       detail:
         aiSecretaryStatus === 'configured'
-          ? `Enabled in this build${aiSecretaryConfig.model ? ` · model ${aiSecretaryConfig.model}` : ' · server-default model'}. Server provider key is never exposed to the browser.`
+          ? `Enabled in this build${aiSecretaryConfig.model ? ` · model ${aiSecretaryConfig.model}` : ' · server-default model'} · Firebase ${aiSecretaryConfig.firebase.projectId || 'not set'}${isAiSecretaryFirebaseReady() ? ' (initialised)' : ''}. Server provider key is never exposed to the browser.`
           : aiSecretaryStatus === 'missing-endpoint'
             ? 'Enabled (VITE_AI_SECRETARY_ENABLED) but VITE_AI_SECRETARY_ENDPOINT_URL is not set in this build.'
             : 'Disabled — set VITE_AI_SECRETARY_ENABLED=true and VITE_AI_SECRETARY_ENDPOINT_URL, then rebuild. See docs/AI_SECRETARY_SETUP.md.',
+    },
+    {
+      label: 'AI Secretary Firebase',
+      status: isAiSecretaryFirebaseReady() ? 'ok' : isAiSecretaryFirebaseConfigured ? 'warn' : 'warn',
+      detail: isAiSecretaryFirebaseReady()
+        ? `Dedicated app "ai-secretary" initialised on project ${aiSecretaryConfig.firebase.projectId}${aiSecretaryConfig.firebase.dedicated ? ' (dedicated VITE_AI_SECRETARY_FIREBASE_*)' : ' (main VITE_FIREBASE_* fallback)'}.`
+        : 'Not initialised — set VITE_AI_SECRETARY_FIREBASE_* (or VITE_FIREBASE_*) in this build. See docs/AI_SECRETARY_SETUP.md.',
     },
     {
       label: 'Administrator access',

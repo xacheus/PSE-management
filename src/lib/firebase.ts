@@ -6,6 +6,7 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getAnalytics, type Analytics } from 'firebase/analytics';
 
 export interface FirebaseConfig {
   apiKey: string;
@@ -14,6 +15,8 @@ export interface FirebaseConfig {
   storageBucket: string;
   messagingSenderId: string;
   appId: string;
+  /** Optional Google Analytics measurement ID (e.g. "G-XXXXXXXXXX"). */
+  measurementId: string;
 }
 
 const env = import.meta.env as Record<string, string | undefined>;
@@ -25,6 +28,7 @@ export const firebaseConfig: FirebaseConfig = {
   storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET ?? '',
   messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? '',
   appId: env.VITE_FIREBASE_APP_ID ?? '',
+  measurementId: (env.VITE_FIREBASE_MEASUREMENT_ID ?? '').trim(),
 };
 
 export const isFirebaseConfigured = Boolean(
@@ -34,18 +38,29 @@ export const isFirebaseConfigured = Boolean(
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let db: Firestore | null = null;
+let analytics: Analytics | null = null;
 
 if (isFirebaseConfigured) {
   try {
     app = initializeApp(firebaseConfig);
     auth = getAuth(app);
     db = getFirestore(app);
+    // Analytics is optional and browser-only: only initialise when a
+    // measurementId is present, and never let it break the core backend.
+    if (firebaseConfig.measurementId && typeof window !== 'undefined') {
+      try {
+        analytics = getAnalytics(app);
+      } catch {
+        analytics = null;
+      }
+    }
   } catch (err) {
     // Keep backend features unavailable if initialisation fails.
     console.error('[PSE] Firebase initialisation failed, falling back to local mode.', err);
     app = null;
     auth = null;
     db = null;
+    analytics = null;
   }
 }
 
@@ -55,6 +70,10 @@ export function getFirebaseAuth(): Auth | null {
 
 export function getFirestoreDb(): Firestore | null {
   return db;
+}
+
+export function getFirebaseAnalytics(): Analytics | null {
+  return analytics;
 }
 
 /** Mask a secret-ish config value for display in the integrations screen. */
