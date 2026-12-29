@@ -58,6 +58,10 @@ const DEFAULTS = {
   initialPagesPerCollection: 3,
   maxMetricRows: 4000,
   staleMinutes: 45,
+  // Collections are synced a few at a time rather than strictly one after
+  // another: a first sync touches ~15 collections, and doing them serially
+  // is what pushed manual refreshes past the callable time limit.
+  syncConcurrency: 4,
 };
 
 function compact(value) {
@@ -82,6 +86,7 @@ function createEngine(deps) {
     maxPagesPerCollection = DEFAULTS.maxPagesPerCollection,
     initialPagesPerCollection = DEFAULTS.initialPagesPerCollection,
     maxMetricRows = DEFAULTS.maxMetricRows,
+    syncConcurrency = DEFAULTS.syncConcurrency,
     logger = console,
   } = deps;
 
@@ -89,6 +94,20 @@ function createEngine(deps) {
   if (typeof sourceFor !== 'function') throw new Error('createEngine requires a sourceFor(business) provider');
 
   /* ------------------------------------------------------------- utilities */
+
+  /**
+   * Bookkeeping writes (sync job, connection status, health) must never turn
+   * an otherwise completed sync into a thrown error: the imported records are
+   * already stored, and a failed status write should be logged, not surfaced
+   * to the administrator as a generic service failure.
+   */
+  async function bestEffort(label, write) {
+    try {
+      await write();
+    } catch (err) {
+      logger.warn?.(`[monitoring] ${label} write failed: ${err.message}`);
+    }
+  }
 
   async function writeBatchOps(ops) {
     if (!ops.length) return 0;
@@ -606,10 +625,19 @@ function createEngine(deps) {
         .map((doc) => N.toIso(N.pick(doc.data, fieldMap[activeField] || N.FIELDS.created)))
         .filter(Boolean)
         .sort();
-      const pageStamp = stamps.length ? stamps[stamps.length - 1] : null;
-      if (pageStamp) {
-        result.cursor = pageStamp;
-        pageAfter = new Date(pageStamp);
+      if (stamps.length) {
+        // The saved cursor is always the newest stamp seen, so the next
+        // (incremental, ascending) run only reads documents changed since.
+        const newest = stamps[stamps.length - 1];
+        if (!result.cursor || newest > result.cursor) result.cursor = newest;
+        // The NEXT page starts after this page's edge in read direction:
+        // ascending pages advance past the newest stamp, but the descending
+        // first sync must advance past the OLDEST stamp in the page.
+        // Using the newest stamp here re-read the same page on every
+        // iteration (startAfter(newest) in descending order returns almost
+        // the whole page again) — tripling first-sync reads and writes and
+        // still never reaching the older documents.
+        pageAfter = new Date(incremental ? newest : stamps[0]);
       }
 
       if (queue.length < pageSize || !activeField || !pageAfter) break;
@@ -659,10 +687,12 @@ function createEngine(deps) {
         safeCount(central.collection(COL.payments), [['sourceBusiness', '==', slug], ['status', '==', 'refunded']]),
       ]);
 
-    const ledger = await readAllRows(COL.ledger, slug);
-    const expenses = await readAllRows(COL.expenses, slug);
-    const subscriptions = await readAllRows(COL.subscriptions, slug);
-    const recentUsers = await readAllRows(COL.users, slug, 500);
+    const [ledger, expenses, subscriptions, recentUsers] = await Promise.all([
+      readAllRows(COL.ledger, slug),
+      readAllRows(COL.expenses, slug),
+      readAllRows(COL.subscriptions, slug),
+      readAllRows(COL.users, slug, 500),
+    ]);
 
     const money = {};
     const bucket = (currency) => {
@@ -866,17 +896,23 @@ function createEngine(deps) {
         startedAt,
         finishedAt: now().toISOString(),
       };
-      await jobRef.set(compact({ ...summary, status: 'skipped' }), { merge: true });
-      await updateHealth(business, {
-        status: 'not-configured',
-        detail: 'No read-only credential is configured for this business.',
-        lastAttemptAt: startedAt,
-      });
-      await updateConnection(business, {
-        status: 'not-configured',
-        lastAttemptAt: startedAt,
-        lastError: open.reason,
-      });
+      await bestEffort('sync job', () =>
+        jobRef.set(compact({ ...summary, status: 'skipped' }), { merge: true }),
+      );
+      await bestEffort('health', () =>
+        updateHealth(business, {
+          status: 'not-configured',
+          detail: 'No read-only credential is configured for this business.',
+          lastAttemptAt: startedAt,
+        }),
+      );
+      await bestEffort('connection', () =>
+        updateConnection(business, {
+          status: 'not-configured',
+          lastAttemptAt: startedAt,
+          lastError: open.reason,
+        }),
+      );
       return summary;
     }
 
@@ -891,17 +927,23 @@ function createEngine(deps) {
         startedAt,
         finishedAt: now().toISOString(),
       };
-      await jobRef.set(compact({ ...summary, status: 'failed', error: summary.reason }), { merge: true });
-      await updateHealth(business, {
-        status: 'unavailable',
-        detail: summary.reason,
-        lastAttemptAt: startedAt,
-      });
-      await updateConnection(business, {
-        status: 'needs-attention',
-        lastAttemptAt: startedAt,
-        lastError: summary.reason,
-      });
+      await bestEffort('sync job', () =>
+        jobRef.set(compact({ ...summary, status: 'failed', error: summary.reason }), { merge: true }),
+      );
+      await bestEffort('health', () =>
+        updateHealth(business, {
+          status: 'unavailable',
+          detail: summary.reason,
+          lastAttemptAt: startedAt,
+        }),
+      );
+      await bestEffort('connection', () =>
+        updateConnection(business, {
+          status: 'needs-attention',
+          lastAttemptAt: startedAt,
+          lastError: summary.reason,
+        }),
+      );
       return summary;
     }
 
@@ -909,35 +951,53 @@ function createEngine(deps) {
       (name) => mappingFor(business, name).entity === ENTITIES.PAYMENTS,
     );
 
-    const collectionResults = [];
-    const errors = [];
-    for (const name of collectionNames) {
-      // Internal PSE-style bookkeeping collections are skipped only when the
-      // source itself defines them as private credential stores.
-      if (/^(emailOtps|passwordResetOtps|email_deliveries|email_event_locks)$/.test(name)) continue;
-      const mapping = mappingFor(business, name);
-      try {
-        const result = await syncCollection(business, open.db, name, mapping, {
-          syncedAt,
-          backfill: options.backfill,
-          hasPaymentSource,
-        });
-        collectionResults.push(result);
-        if (result.error) errors.push(`${name}: ${result.error}`);
-      } catch (err) {
-        errors.push(`${name}: ${err.message}`);
-        collectionResults.push({
-          name,
-          entity: mapping.entity || 'unmapped',
-          label: mapping.label,
-          mapped: mapping.mapped,
-          docCount: null,
-          processed: 0,
-          written: 0,
-          error: err.message,
-        });
+    // Internal PSE-style bookkeeping collections are skipped only when the
+    // source itself defines them as private credential stores.
+    const tasks = collectionNames
+      .filter((name) => !/^(emailOtps|passwordResetOtps|email_deliveries|email_event_locks)$/.test(name))
+      .map((name) => ({ name, mapping: mappingFor(business, name) }));
+
+    // Sync collections with a small concurrency pool instead of strictly one
+    // at a time: each collection is several sequential round trips (count,
+    // page reads, batch writes), so a serial first sync of a business with
+    // many collections is what pushed manual refresh past the callable time
+    // limit. Results stay indexed by collection so ordering is unchanged.
+    const collectionResults = new Array(tasks.length);
+    let nextTask = 0;
+    const worker = async () => {
+      for (;;) {
+        const index = nextTask;
+        nextTask += 1;
+        if (index >= tasks.length) return;
+        const { name, mapping } = tasks[index];
+        try {
+          collectionResults[index] = await syncCollection(business, open.db, name, mapping, {
+            syncedAt,
+            backfill: options.backfill,
+            hasPaymentSource,
+          });
+        } catch (err) {
+          collectionResults[index] = {
+            name,
+            entity: mapping.entity || 'unmapped',
+            label: mapping.label,
+            mapped: mapping.mapped,
+            docCount: null,
+            processed: 0,
+            written: 0,
+            error: err.message,
+          };
+        }
       }
-    }
+    };
+    const workers = Math.max(1, Math.min(Number(syncConcurrency) || 1, tasks.length || 1));
+    await Promise.all(Array.from({ length: workers }, () => worker()));
+    // Normalise to a dense list (workers fill every index, but never write a
+    // sparse array to Firestore).
+    const filledResults = collectionResults.filter(Boolean);
+    collectionResults.length = 0;
+    collectionResults.push(...filledResults);
+    const errors = collectionResults.filter((r) => r.error).map((r) => `${r.name}: ${r.error}`);
 
     const presenceResult = collectionResults.find((r) => r.entity === ENTITIES.PRESENCE);
     const presence = presenceResult
@@ -954,50 +1014,56 @@ function createEngine(deps) {
     const finishedAt = now().toISOString();
     const status = errors.length ? 'partial' : 'healthy';
 
-    await jobRef.set(
-      compact({
-        status: errors.length ? 'completed-with-errors' : 'completed',
-        finishedAt,
-        collectionsProcessed: collectionResults.length,
-        documentsRead,
-        recordsWritten,
-        errors: errors.slice(0, 20),
-      }),
-      { merge: true },
+    await bestEffort('sync job', () =>
+      jobRef.set(
+        compact({
+          status: errors.length ? 'completed-with-errors' : 'completed',
+          finishedAt,
+          collectionsProcessed: collectionResults.length,
+          documentsRead,
+          recordsWritten,
+          errors: errors.slice(0, 20),
+        }),
+        { merge: true },
+      ),
     );
 
-    await updateConnection(business, {
-      status: errors.length ? 'needs-attention' : 'connected',
-      presence,
-      lastSyncAt: finishedAt,
-      lastAttemptAt: finishedAt,
-      lastError: errors.length ? errors[0] : null,
-      documentsRead,
-      recordsWritten,
-      collections: collectionResults.map((r) => ({
-        name: r.name,
-        entity: r.entity,
-        label: r.label,
-        mapped: r.mapped,
-        docCount: r.docCount,
-        processed: r.processed,
-        cursor: r.cursor,
-        latestAt: r.latestAt,
-        fields: r.fields,
-        error: r.error,
-      })),
-    });
+    await bestEffort('connection', () =>
+      updateConnection(business, {
+        status: errors.length ? 'needs-attention' : 'connected',
+        presence,
+        lastSyncAt: finishedAt,
+        lastAttemptAt: finishedAt,
+        lastError: errors.length ? errors[0] : null,
+        documentsRead,
+        recordsWritten,
+        collections: collectionResults.map((r) => ({
+          name: r.name,
+          entity: r.entity,
+          label: r.label,
+          mapped: r.mapped,
+          docCount: r.docCount,
+          processed: r.processed,
+          cursor: r.cursor,
+          latestAt: r.latestAt,
+          fields: r.fields,
+          error: r.error,
+        })),
+      }),
+    );
 
-    await updateHealth(business, {
-      status,
-      lastSyncAt: finishedAt,
-      lastAttemptAt: finishedAt,
-      documentsRead,
-      recordsWritten,
-      errors: errors.slice(0, 10),
-      collectionsRead: collectionResults.length,
-      unmappedCollections: collectionResults.filter((r) => !r.mapped).length,
-    });
+    await bestEffort('health', () =>
+      updateHealth(business, {
+        status,
+        lastSyncAt: finishedAt,
+        lastAttemptAt: finishedAt,
+        documentsRead,
+        recordsWritten,
+        errors: errors.slice(0, 10),
+        collectionsRead: collectionResults.length,
+        unmappedCollections: collectionResults.filter((r) => !r.mapped).length,
+      }),
+    );
 
     return {
       business: slug,

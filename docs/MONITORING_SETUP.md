@@ -185,8 +185,9 @@ npm ci
 npm test
 ```
 
-16 tests cover: read-only guard (including bypass attempts), source
+18 tests cover: read-only guard (including bypass attempts), source
 traceability, duplicate prevention across repeated syncs, incremental cursors,
+multi-page first-sync pagination, bookkeeping-write failures,
 revenue rules (pending excluded, wallets/payouts/withdrawals never revenue),
 USD consolidation with recorded rates only, unconfigured businesses reporting
 zero, SeedwelHub mapping, schema classification, PII masking and project
@@ -266,6 +267,18 @@ Every imported record carries: `sourceBusiness`, `sourceBusinessName`,
 
 ## 9. Troubleshooting
 
+- **“The monitoring service is temporarily unavailable — the Cloud Functions may be restarting…”**
+  on **Refresh** only (reads still show the last snapshot) — the manual sync outran the callable
+  time limit. A callable's defaults are 60s server-side (`timeoutSeconds`) and 70s in the browser
+  SDK, while a first sync of a business with many collections takes longer; the scheduled job for
+  the same work is budgeted 540s. `monitoringSyncNow` is therefore pinned to 300s/512MiB
+  server-side (`functions/src/monitoring/api.js`) with a matching 330s client timeout
+  (`SYNC_CALL_TIMEOUT_MS` in `src/lib/monitoring.ts`), collections sync a few at a time, and
+  first-sync pages advance correctly instead of re-reading page one. Fix for an older deployment:
+  redeploy **both** sides — `firebase deploy --project <VITE_FIREBASE_PROJECT_ID> --only functions`
+  and a fresh website build — then Refresh again. If the server now reports a concrete reason
+  (for example a source permission or credential problem), that text is shown in the interface
+  and recorded in `syncJobs`/`integrationHealth`.
 - **“Business monitoring could not be reached…”** — the browser's callable request did not return a
   valid response. The three usual causes, in order:
   1. **Region mismatch.** The functions pin `us-central1` server-side (`functions/index.js`,

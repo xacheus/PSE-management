@@ -51,12 +51,13 @@ export default function MonitoringPage() {
     setBusy(slug);
     try {
       const result = await monitoringApi.syncNow(slug);
-      toast(
-        result.result.status === 'healthy'
-          ? `${name} refreshed from its latest records.`
-          : `${name} refreshed with notes.`,
-        result.result.status === 'healthy' ? 'success' : 'info',
-      );
+      if (result.result.status === 'healthy') {
+        toast(`${name} refreshed from its latest records.`, 'success');
+      } else if (result.result.reason) {
+        toast(`${name} was not refreshed: ${result.result.reason}`, 'error');
+      } else {
+        toast(`${name} refreshed with notes.`, 'info');
+      }
       await writeAudit('monitoring.sync.manual', name, `${result.result.documentsRead} records read`);
       await load();
     } catch (err) {

@@ -75,19 +75,36 @@ function jsonSafe(value, seen = new WeakSet()) {
 // functions deployed successfully somewhere else.
 const MONITORING_REGION = 'us-central1';
 
-function monitoringOnCall(handler) {
-  return onCall({ region: MONITORING_REGION }, async (request) => {
-    try {
-      return jsonSafe(await handler(request));
-    } catch (err) {
-      if (err instanceof HttpsError) throw err;
-      console.error('[monitoring] unhandled callable error', err);
-      throw new HttpsError(
-        'internal',
-        'The monitoring service could not complete this request. Please try again.',
-      );
-    }
-  });
+/**
+ * A manual refresh runs the same full sync as the scheduled job, which is
+ * budgeted 540 seconds (functions/index.js) — but a callable's default
+ * timeout is only 60 seconds, and the browser's callable client gives up at
+ * 70 seconds. A first sync (no cursor yet) of a business with many
+ * collections routinely exceeds 60 seconds, so Refresh always failed with
+ * a deadline/unavailable error and no snapshot was ever stored. Read
+ * callables get a shorter budget; Refresh gets 300s (512MiB to hold a sync
+ * in flight), matched by a longer client-side timeout in
+ * src/lib/monitoring.ts.
+ */
+const READ_TIMEOUT_SECONDS = 120;
+const SYNC_TIMEOUT_SECONDS = 300;
+
+function monitoringOnCall(handler, options = {}) {
+  return onCall(
+    { region: MONITORING_REGION, timeoutSeconds: READ_TIMEOUT_SECONDS, ...options },
+    async (request) => {
+      try {
+        return jsonSafe(await handler(request));
+      } catch (err) {
+        if (err instanceof HttpsError) throw err;
+        console.error('[monitoring] unhandled callable error', err);
+        throw new HttpsError(
+          'internal',
+          'The monitoring service could not complete this request. Please try again.',
+        );
+      }
+    },
+  );
 }
 
 function centralDb() {
@@ -296,31 +313,48 @@ exports.monitoringDatabase = monitoringOnCall(async (request) => {
   return { ok: true, slug, connection };
 });
 
-exports.monitoringSyncNow = monitoringOnCall(async (request) => {
-  const actor = await requireAdmin(request);
-  const slug = String(request.data?.slug || '');
-  const business = BUSINESS_BY_SLUG[slug];
-  if (!business) throw new HttpsError('invalid-argument', 'Unknown business.');
+exports.monitoringSyncNow = monitoringOnCall(
+  async (request) => {
+    const actor = await requireAdmin(request);
+    const slug = String(request.data?.slug || '');
+    const business = BUSINESS_BY_SLUG[slug];
+    if (!business) throw new HttpsError('invalid-argument', 'Unknown business.');
 
-  const db = centralDb();
-  const recent = await db.collection(COL.jobs).where('business', '==', slug).limit(20).get().catch(() => null);
+    const db = centralDb();
+    const recent = await db.collection(COL.jobs).where('business', '==', slug).limit(20).get().catch(() => null);
 
-  if (recent && !recent.empty) {
-    const last = recent.docs
-      .map((doc) => doc.data())
-      .sort((a, b) => String(b.startedAt || '').localeCompare(String(a.startedAt || '')))[0];
-    if (last && last.startedAt && Date.now() - new Date(last.startedAt).getTime() < MANUAL_SYNC_COOLDOWN_MS) {
+    if (recent && !recent.empty) {
+      const last = recent.docs
+        .map((doc) => doc.data())
+        .sort((a, b) => String(b.startedAt || '').localeCompare(String(a.startedAt || '')))[0];
+      if (last && last.startedAt && Date.now() - new Date(last.startedAt).getTime() < MANUAL_SYNC_COOLDOWN_MS) {
+        throw new HttpsError(
+          'resource-exhausted',
+          'A refresh for this business just ran. Please wait a moment before refreshing again.',
+        );
+      }
+    }
+
+    let result;
+    try {
+      result = await engine().syncBusiness(slug, { mode: 'manual', requestedBy: actor.email });
+    } catch (err) {
+      // Expected refresh failures (source unreachable, central snapshot busy,
+      // …) must reach the administrator as the real reason, not as a bare
+      // internal error. The message contains no credential material — the
+      // engine already records the same reasons in syncJobs/lastError.
+      console.error('[monitoring] manual sync failed', err);
+      const reason = String((err && err.message) || 'Unknown error').slice(0, 300);
       throw new HttpsError(
-        'resource-exhausted',
-        'A refresh for this business just ran. Please wait a moment before refreshing again.',
+        'unavailable',
+        `Refresh could not finish: ${reason} Please try again in a moment.`,
       );
     }
-  }
-
-  const result = await engine().syncBusiness(slug, { mode: 'manual', requestedBy: actor.email });
-  await audit(actor, 'monitoring.sync.manual', business.name, `status: ${result.status}`);
-  return { ok: true, result };
-});
+    await audit(actor, 'monitoring.sync.manual', business.name, `status: ${result.status}`);
+    return { ok: true, result };
+  },
+  { timeoutSeconds: SYNC_TIMEOUT_SECONDS, memory: '512MiB' },
+);
 
 /** Administrator records the exchange rates used for USD consolidation. */
 exports.monitoringSaveExchangeRates = monitoringOnCall(async (request) => {

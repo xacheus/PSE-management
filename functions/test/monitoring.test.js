@@ -527,6 +527,68 @@ test('personal information is masked for list views', () => {
   assert.equal(N.maskEmail(''), '');
 });
 
+test('first sync pages forward through every document instead of re-reading page one', async () => {
+  // Regression: the descending first sync used the newest stamp of each page
+  // as the next startAfter cursor, so pages 2..n re-read almost the same
+  // documents as page 1. Only ~one page of distinct documents was imported
+  // (and the same work was repeated several times over, which is what pushed
+  // manual refresh past the callable time limit).
+  const src = new FakeDb('cmt-97eeb');
+  const users = src._docs('users');
+  const total = 120;
+  for (let i = 0; i < total; i += 1) {
+    const stamp = new Date(Date.UTC(2026, 0, 1, 0, i, 0)).toISOString();
+    users.set(`u${i}`, {
+      fullName: `Passenger ${i}`,
+      status: 'active',
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+  }
+
+  const { engine, central } = buildEngine(src, { pageSize: 50 });
+  const summary = await engine.syncBusiness('cmt', { mode: 'manual' });
+
+  assert.equal(summary.status, 'healthy');
+  assert.equal(summary.documentsRead, total, 'each source document is processed exactly once');
+  assert.equal(central.allRows(COL.users).length, total, 'all pages are imported, not just page one');
+  const names = new Set(central.allRows(COL.users).map((u) => u.displayName));
+  assert.equal(names.size, total);
+});
+
+test('a failed bookkeeping write does not fail an otherwise honest sync result', async () => {
+  // Regression: updateConnection/updateHealth writes used to throw straight
+  // out of syncBusiness, so even a correctly reported "not configured"
+  // result surfaced to the browser as a generic internal error.
+  class FlakyCentral extends FakeDb {
+    collection(name) {
+      const ref = super.collection(name);
+      if (name !== 'businessConnections') return ref;
+      const originalDoc = ref.doc.bind(ref);
+      ref.doc = (id) => {
+        const docRef = originalDoc(id);
+        docRef.set = async () => {
+          throw new Error('central write failed');
+        };
+        return docRef;
+      };
+      return ref;
+    }
+  }
+
+  const central = new FlakyCentral('pse');
+  const engine = createEngine({
+    central,
+    sourceFor: () => ({ db: null, reason: 'No read-only credential is configured for this business.' }),
+    now: () => new Date('2026-12-29T10:00:00.000Z'),
+    logger: { warn() {}, error() {} },
+  });
+
+  const summary = await engine.syncBusiness('cmt', { mode: 'manual' });
+  assert.equal(summary.status, 'not-configured');
+  assert.match(summary.reason, /No read-only credential/);
+});
+
 test('the registry keeps PSE separate from every source project', () => {
   const projectIds = Object.values(BUSINESS_BY_SLUG).map((b) => b.projectId);
   assert.deepEqual(projectIds.sort(), ['cmt-97eeb', 'phiko-trading', 'pilot-sales-distribution', 'xacheus-7c98b']);
