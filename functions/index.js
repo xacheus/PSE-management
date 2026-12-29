@@ -17,6 +17,14 @@
  *
  * 2) onMessageCreated (Firestore trigger)
  *    Turns public contact-form submissions into admin notifications.
+ *
+ * 3) aiSecretaryStatus (callable, admins only)
+ *    Reports whether AI Secretary is configured on the server from the
+ *    AI_SECRETARY_* environment variables (see functions/.env.example).
+ *    It returns enabled/model/limits only — never the API key, which is a
+ *    server-only secret that must never be prefixed with VITE_ or shipped
+ *    to the browser. The matching public client variables are
+ *    VITE_AI_SECRETARY_* in the repo-root .env.example.
  */
 
 const { initializeApp } = require('firebase-admin/app');
@@ -74,6 +82,44 @@ exports.setUserRole = onCall(async (request) => {
   });
 
   return { ok: true, uid: targetUid, role };
+});
+
+// AI Secretary (Business Communication & Automation) — server-side config.
+// These AI_SECRETARY_* variables are read only here, on the server; the
+// browser only ever sees the public VITE_AI_SECRETARY_* values (see
+// src/lib/aiSecretary.ts). The API key is never returned to any client.
+function aiSecretaryServerConfig() {
+  const parseBoolean = (value) =>
+    ['true', '1', 'yes', 'on'].includes(String(value || '').trim().toLowerCase());
+  const parsePositiveInt = (value, fallback) => {
+    const parsed = Number.parseInt(String(value || ''), 10);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+  };
+  const parseTemperature = (value) => {
+    if (value === undefined || value === '') return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 && parsed <= 2 ? parsed : null;
+  };
+
+  return {
+    enabled: parseBoolean(process.env.AI_SECRETARY_ENABLED),
+    // Presence flag only — the key itself never leaves the server.
+    providerConfigured: Boolean((process.env.AI_SECRETARY_API_KEY || '').trim()),
+    model: (process.env.AI_SECRETARY_MODEL || '').trim(),
+    maxOutputTokens: parsePositiveInt(process.env.AI_SECRETARY_MAX_OUTPUT_TOKENS, 1024),
+    temperature: parseTemperature(process.env.AI_SECRETARY_TEMPERATURE),
+  };
+}
+
+exports.aiSecretaryStatus = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'You must be signed in.');
+  }
+  const callerRole = await getRole(request.auth.uid);
+  if (callerRole !== 'admin') {
+    throw new HttpsError('permission-denied', 'Only PSE administrators can view AI Secretary status.');
+  }
+  return { ok: true, aiSecretary: aiSecretaryServerConfig() };
 });
 
 exports.onMessageCreated = onDocumentCreated('messages/{messageId}', async (event) => {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Bot,
   CheckCircle2,
   Database,
   ExternalLink,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { usePSE } from '../../lib/store';
 import { firebaseConfig, maskSecret } from '../../lib/firebase';
+import { aiSecretaryConfig, getAiSecretaryStatus } from '../../lib/aiSecretary';
 import { PageHead } from '../../components/ui';
 
 interface PingResult {
@@ -27,6 +29,7 @@ export default function IntegrationsPage() {
   const [pinging, setPinging] = useState(false);
 
   const isFirebase = firebaseConfigured;
+  const aiSecretaryStatus = getAiSecretaryStatus();
   const consoleBase = projectId
     ? `https://console.firebase.google.com/project/${projectId}`
     : 'https://console.firebase.google.com';
@@ -189,6 +192,47 @@ export default function IntegrationsPage() {
             Add real businesses and services from the management dashboard. No sample records are created automatically.
           </p>
         </div>
+      </div>
+
+      <div className="panel mt-24">
+        <h2 style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
+          <Bot size={19} style={{ color: 'var(--brand)' }} /> AI Secretary — environment
+        </h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Public client configuration for AI Secretary (Business Communication &amp; Automation) in this
+          build. The provider API key is a server-only secret (<code>AI_SECRETARY_API_KEY</code> in{' '}
+          <code>functions/.env</code>) and is deliberately never shown here or shipped to the browser.
+        </p>
+        <dl className="kv-grid" style={{ marginBottom: 16 }}>
+          <div>
+            <dt>Status</dt>
+            <dd>
+              {aiSecretaryStatus === 'configured' && <span className="badge badge-green">Configured</span>}
+              {aiSecretaryStatus === 'missing-endpoint' && (
+                <span className="badge badge-amber">Enabled — endpoint missing</span>
+              )}
+              {aiSecretaryStatus === 'disabled' && <span className="badge badge-black">Disabled</span>}
+            </dd>
+          </div>
+          <div>
+            <dt>Enabled (<code>VITE_AI_SECRETARY_ENABLED</code>)</dt>
+            <dd>{aiSecretaryConfig.enabled ? 'true' : 'false'}</dd>
+          </div>
+          <div>
+            <dt>Endpoint (<code>VITE_AI_SECRETARY_ENDPOINT_URL</code>)</dt>
+            <dd style={{ overflowWrap: 'anywhere' }}>{aiSecretaryConfig.endpointUrl || '— not set —'}</dd>
+          </div>
+          <div>
+            <dt>Model (<code>VITE_AI_SECRETARY_MODEL</code>)</dt>
+            <dd>{aiSecretaryConfig.model || 'Server default (AI_SECRETARY_MODEL)'}</dd>
+          </div>
+        </dl>
+        <p className="muted small" style={{ margin: 0 }}>
+          Set the three <code>VITE_AI_SECRETARY_*</code> values in <code>.env.local</code> (see{' '}
+          <code>.env.example</code>), or in your host&apos;s environment settings, then restart/redeploy —
+          Vite embeds them at build time. Server-side provider settings live in{' '}
+          <code>functions/.env.example</code>; see <code>docs/AI_SECRETARY_SETUP.md</code>.
+        </p>
       </div>
 
       <div className="panel mt-24">

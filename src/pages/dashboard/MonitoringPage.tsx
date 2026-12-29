@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Activity, RefreshCw } from 'lucide-react';
 import { usePSE } from '../../lib/store';
+import { aiSecretaryConfig, getAiSecretaryStatus } from '../../lib/aiSecretary';
 import { fmtDateTime } from '../../lib/format';
 import { PageHead } from '../../components/ui';
 
@@ -47,6 +48,8 @@ export default function MonitoringPage() {
     ? [...db.auditLogs].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))[0]
     : null;
 
+  const aiSecretaryStatus = getAiSecretaryStatus();
+
   const rows: HealthRow[] = [
     {
       label: 'Backend connection',
@@ -56,6 +59,16 @@ export default function MonitoringPage() {
         : 'Not tested yet.',
     },
 
+    {
+      label: 'AI Secretary',
+      status: aiSecretaryStatus === 'configured' ? 'ok' : 'warn',
+      detail:
+        aiSecretaryStatus === 'configured'
+          ? `Enabled in this build${aiSecretaryConfig.model ? ` · model ${aiSecretaryConfig.model}` : ' · server-default model'}. Server provider key is never exposed to the browser.`
+          : aiSecretaryStatus === 'missing-endpoint'
+            ? 'Enabled (VITE_AI_SECRETARY_ENABLED) but VITE_AI_SECRETARY_ENDPOINT_URL is not set in this build.'
+            : 'Disabled — set VITE_AI_SECRETARY_ENABLED=true and VITE_AI_SECRETARY_ENDPOINT_URL, then rebuild. See docs/AI_SECRETARY_SETUP.md.',
+    },
     {
       label: 'Administrator access',
       status: user?.role === 'admin' ? 'ok' : 'warn',
@@ -155,6 +168,16 @@ export default function MonitoringPage() {
               <div>
                 <dt>Backend</dt>
                 <dd>{projectId ? `Firebase · ${projectId}` : 'Firebase not configured'}</dd>
+              </div>
+              <div>
+                <dt>AI Secretary</dt>
+                <dd>
+                  {aiSecretaryStatus === 'configured'
+                    ? 'Configured in this build'
+                    : aiSecretaryStatus === 'missing-endpoint'
+                      ? 'Enabled — endpoint missing'
+                      : 'Disabled'}
+                </dd>
               </div>
               <div>
                 <dt>Currency</dt>
