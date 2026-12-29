@@ -140,7 +140,7 @@ export default function InvestmentsPage() {
 
   return (
     <>
-      <PageHead title="Investments" sub="Capital committed to PSE businesses — by investor, business and status.">
+      <PageHead title="Investments" sub="Capital committed to PSE businesses, by investor, business and status.">
         <button type="button" className="btn btn-primary btn-sm" onClick={openAdd}>
           <Plus size={16} /> Record investment
         </button>

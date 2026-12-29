@@ -64,9 +64,17 @@ export default function DashboardLayout() {
         ],
       },
       {
+        label: 'Monitoring',
+        items: [
+          { to: '/dashboard/monitoring', label: 'Monitoring centre', icon: <Activity size={18} /> },
+          { to: '/dashboard/integrations', label: 'Business connections', icon: <Database size={18} /> },
+        ],
+      },
+      {
         label: 'Finance',
         items: [
           { to: '/dashboard/finance', label: 'Revenue, expenses & transactions', icon: <Wallet size={18} /> },
+          { to: '/dashboard/group-finance', label: 'Group finance', icon: <FileBarChart2 size={18} /> },
           { to: '/dashboard/subscriptions', label: 'Subscriptions', icon: <Repeat size={18} /> },
           { to: '/dashboard/investments', label: 'Investments', icon: <HandCoins size={18} /> },
           { to: '/dashboard/reports', label: 'Reports', icon: <FileBarChart2 size={18} /> },
@@ -83,8 +91,6 @@ export default function DashboardLayout() {
             badge: unread || undefined,
           },
           { to: '/dashboard/audit-logs', label: 'Audit logs', icon: <ScrollText size={18} /> },
-          { to: '/dashboard/monitoring', label: 'System monitoring', icon: <Activity size={18} /> },
-          { to: '/dashboard/integrations', label: 'Firebase integrations', icon: <Database size={18} /> },
           { to: '/dashboard/settings', label: 'Settings', icon: <SettingsIcon size={18} /> },
         ],
       },
@@ -190,7 +196,7 @@ export default function DashboardLayout() {
             <ChevronRight size={14} />
           </span>
           <div className="spacer" />
-          <span className="badge badge-green">Firebase · Cloud Firestore</span>
+          <span className="badge badge-green">Read-only monitoring</span>
           <Link to="/dashboard/notifications" className="icon-btn" aria-label="Notifications">
             <Bell size={18} />
             {unread > 0 && (

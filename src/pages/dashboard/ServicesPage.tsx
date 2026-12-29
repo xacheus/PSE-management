@@ -127,7 +127,7 @@ export default function ServicesPage() {
 
       {db.businesses.length === 0 && (
         <div className="alert alert-info">
-          Add a business first — services belong to a business in the portfolio.
+          Add a business first, services belong to a business in the portfolio.
         </div>
       )}
 
@@ -220,7 +220,7 @@ export default function ServicesPage() {
         <form id="service-form" onSubmit={handleSave}>
           <SelectField label="Business" required value={form.businessId} onChange={set('businessId')}>
             {db.businesses.map((b) => (
-              <option key={b.id} value={b.id}>{b.name} — {b.sector}</option>
+              <option key={b.id} value={b.id}>{b.name}, {b.sector}</option>
             ))}
           </SelectField>
           <TextField label="Service name" required value={form.name} onChange={set('name')} placeholder="e.g. Parcel delivery" />

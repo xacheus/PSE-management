@@ -99,7 +99,7 @@ export function TextField({
   return (
     <div className="field">
       <label>
-        {label} {hint ? <span className="hint">— {hint}</span> : null}
+        {label} {hint ? <span className="hint">· {hint}</span> : null}
       </label>
       <input {...props} className={props.className || 'input'} />
     </div>
@@ -115,7 +115,7 @@ export function SelectField({
   return (
     <div className="field">
       <label>
-        {label} {hint ? <span className="hint">— {hint}</span> : null}
+        {label} {hint ? <span className="hint">· {hint}</span> : null}
       </label>
       <select {...props} className={props.className || 'select'}>
         {children}
@@ -132,7 +132,7 @@ export function TextAreaField({
   return (
     <div className="field">
       <label>
-        {label} {hint ? <span className="hint">— {hint}</span> : null}
+        {label} {hint ? <span className="hint">· {hint}</span> : null}
       </label>
       <textarea {...props} className={props.className || 'textarea'} />
     </div>

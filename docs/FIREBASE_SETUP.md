@@ -8,7 +8,7 @@ records are created automatically.
 > Configure the six `VITE_FIREBASE_*` values from your Firebase web application in `.env.local`, then deploy
 > `firestore.rules`, bootstrap the first administrator and add your real business records. Configuration presence
 > alone does not verify that Firestore is reachable or that the security rules are deployed. Use
-> **Dashboard → Firebase integrations → Test connection** to check connectivity.
+> **Dashboard → Monitoring centre** to check that the backend is answering.
 
 ---
 
@@ -48,8 +48,7 @@ records are created automatically.
    ```
 
 3. Restart the dev server (or rebuild/redeploy). Vite reads env values at build time.
-4. Verify in **Dashboard → Firebase integrations**: mode should read *Firebase (live)*, and
-   “Test connection” should report healthy.
+4. Verify that sign-in works and that **Dashboard → Monitoring centre** loads without errors.
 
 > The Firebase web config values are_project identifiers, not privileged secrets. Real security comes
 > from Authentication + Firestore Security Rules. **Never** commit service-account keys.

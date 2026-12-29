@@ -194,7 +194,7 @@ export default function CustomersPage() {
     <>
       <PageHead
         title="Customers & messages"
-        sub="Everyone PSE businesses serve — customer records plus enquiries sent through the public contact form."
+        sub="Everyone PSE businesses serve, customer records plus enquiries sent through the public contact form."
       >
         {tab === 'customers' ? (
           <button type="button" className="btn btn-primary btn-sm" onClick={() => openAdd()}>

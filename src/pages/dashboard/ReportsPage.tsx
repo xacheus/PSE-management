@@ -152,7 +152,7 @@ export default function ReportsPage() {
 
   return (
     <>
-      <PageHead title="Reports" sub="A clear financial picture of Pilots Sales Enterprise — generated live from recorded data, ready to export or print.">
+      <PageHead title="Reports" sub="A clear financial picture of Pilots Sales Enterprise, generated live from recorded data, ready to export or print.">
         <button type="button" className="btn btn-dark btn-sm" onClick={() => window.print()}>
           <Printer size={15} /> Print report
         </button>
@@ -227,7 +227,7 @@ export default function ReportsPage() {
             </table>
           </div>
         ) : (
-          <p className="muted">No businesses yet — add businesses, then record financial activity to populate this report.</p>
+          <p className="muted">No businesses yet. Add businesses, then record financial activity to populate this report.</p>
         )}
       </div>
 

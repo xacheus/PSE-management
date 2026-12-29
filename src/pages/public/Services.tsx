@@ -25,7 +25,7 @@ export default function Services() {
             <span className="eyebrow" style={{ color: '#7FD1E3' }}>Services</span>
             <h1>Services across PSE</h1>
             <p>
-              Practical services from every business in the Pilots Sales Enterprise portfolio — social,
+              Practical services from every business in the Pilots Sales Enterprise portfolio, social,
               commerce, delivery and automation.
             </p>
           </div>

@@ -7,7 +7,7 @@ import PublicLayout from './components/PublicLayout';
 const DashboardLayout = lazy(() => import('./components/DashboardLayout'));
 import { Spinner } from './components/ui';
 
-/* Public pages — Home stays eager (landing route); the rest load on demand */
+/* Public pages, Home stays eager (landing route); the rest load on demand */
 import Home from './pages/public/Home';
 const About = lazy(() => import('./pages/public/About'));
 const Businesses = lazy(() => import('./pages/public/Businesses'));
@@ -18,9 +18,11 @@ const Contact = lazy(() => import('./pages/public/Contact'));
 const Login = lazy(() => import('./pages/public/Login'));
 const Register = lazy(() => import('./pages/public/Register'));
 
-/* Dashboard pages — lazy, so Recharts + admin code never blocks first load */
+/* Dashboard pages, lazy, so Recharts + admin code never blocks first load */
 const Overview = lazy(() => import('./pages/dashboard/Overview'));
 const BusinessesPage = lazy(() => import('./pages/dashboard/BusinessesPage'));
+const BusinessMonitorPage = lazy(() => import('./pages/dashboard/BusinessMonitorPage'));
+const GroupFinancePage = lazy(() => import('./pages/dashboard/GroupFinancePage'));
 const ServicesPage = lazy(() => import('./pages/dashboard/ServicesPage'));
 const FinancePage = lazy(() => import('./pages/dashboard/FinancePage'));
 const SubscriptionsPage = lazy(() => import('./pages/dashboard/SubscriptionsPage'));
@@ -84,8 +86,8 @@ function AdminGuard({ children }: { children: ReactNode }) {
           <h1>Administrators only</h1>
           <p className="muted">
             You are signed in as <strong>{user.email}</strong> with the standard{' '}
-            <strong>user</strong> role. The PSE Businesses management dashboard — finances, customers,
-            user roles and settings — is restricted to authorised administrators.
+            <strong>user</strong> role. The PSE Businesses management dashboard, finances, customers,
+            user roles and settings, is restricted to authorised administrators.
           </p>
           <p className="muted small">
             Accounts can never promote themselves. If you should be an administrator, ask an authorised
@@ -143,8 +145,10 @@ export default function App() {
         >
           <Route index element={<Overview />} />
           <Route path="businesses" element={<BusinessesPage />} />
+          <Route path="businesses/:slug" element={<BusinessMonitorPage />} />
           <Route path="services" element={<ServicesPage />} />
           <Route path="finance" element={<FinancePage />} />
+          <Route path="group-finance" element={<GroupFinancePage />} />
           <Route path="subscriptions" element={<SubscriptionsPage />} />
           <Route path="investments" element={<InvestmentsPage />} />
           <Route path="customers" element={<CustomersPage />} />

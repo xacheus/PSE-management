@@ -1,14 +1,15 @@
 {
   "name": "pse-businesses-functions",
   "private": true,
-  "description": "Secure backend functions for PSE Businesses — role management and contact notifications.",
+  "description": "Secure backend functions for PSE Businesses \u2014 role management, notifications and read-only business monitoring.",
   "engines": {
     "node": "20"
   },
   "main": "index.js",
   "scripts": {
     "serve": "firebase emulators:start --only functions,firestore,auth",
-    "deploy": "firebase deploy --only functions"
+    "deploy": "firebase deploy --only functions",
+    "test": "node --test test/monitoring.test.js"
   },
   "dependencies": {
     "firebase-admin": "^12.7.0",

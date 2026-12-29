@@ -51,7 +51,6 @@ import { initializeApp, getApps } from 'firebase/app';
 import { getFirestoreDb, getFirebaseAuth, isFirebaseConfigured, firebaseConfig } from './firebase';
 
 import { uid } from './format';
-import type { BusinessServiceAccountStatus } from './monitoring';
 import type {
   Announcement,
   AuditLog,
@@ -100,7 +99,7 @@ function friendlyAuthError(err: unknown): string {
     'auth/wrong-password': 'Incorrect password. Please try again.',
     'auth/invalid-credential': 'Email or password is incorrect.',
     'auth/email-already-in-use': 'An account with that email already exists. Try signing in instead.',
-    'auth/weak-password': 'Password is too weak — use at least 6 characters.',
+    'auth/weak-password': 'Password is too weak, use at least 6 characters.',
     'auth/invalid-email': 'That email address does not look valid.',
     'auth/too-many-requests': 'Too many attempts. Please wait a moment and try again.',
     'auth/network-request-failed': 'Network error. Check your connection and try again.',
@@ -155,11 +154,6 @@ interface PSEContextValue {
   submitContactMessage: (data: { name: string; email: string; subject: string; body: string }) => Promise<void>;
   updateSettings: (patch: Partial<PlatformSettings>) => Promise<void>;
   pingBackend: () => Promise<{ ok: boolean; latencyMs: number; detail: string }>;
-  // Server-side-only check of the PSE_<BUSINESS>_SERVICE_ACCOUNT_KEY monitoring
-  // keys via the admin-only Cloud Function. Returns null when functions are
-  // unavailable (not deployed / signed out) — the browser can never read
-  // those server env vars itself, and never receives key material.
-  fetchBusinessMonitoringStatus: () => Promise<BusinessServiceAccountStatus[] | null>;
 
   toasts: ToastItem[];
   toast: (message: string, kind?: ToastItem['kind']) => void;
@@ -446,29 +440,10 @@ export function PSEProvider({ children }: { children: ReactNode }) {
       return {
         ok: true,
         latencyMs: Math.round(performance.now() - start),
-        detail: `Connected to Firestore project "${firebaseConfig.projectId}".`,
+        detail: 'The management database answered normally.',
       };
     } catch (err) {
       return { ok: false, latencyMs: Math.round(performance.now() - start), detail: friendlyAuthError(err) };
-    }
-  }, [firestore]);
-
-  const fetchBusinessMonitoringStatus = useCallback(async (): Promise<BusinessServiceAccountStatus[] | null> => {
-    if (!firestore) return null;
-    try {
-      const apps = getApps();
-      const app = apps[0] ?? initializeApp(firebaseConfig);
-      const functions = getFunctions(app);
-      const callable = httpsCallable<
-        Record<string, never>,
-        { ok: boolean; businesses: BusinessServiceAccountStatus[] }
-      >(functions, 'businessMonitoringStatus');
-      const res = await callable({});
-      return res.data?.businesses ?? null;
-    } catch {
-      // Functions not deployed yet, or caller is not an admin — the dedicated
-      // monitoring keys are server-only, so there is no client-side fallback.
-      return null;
     }
   }, [firestore]);
 
@@ -594,7 +569,6 @@ export function PSEProvider({ children }: { children: ReactNode }) {
     submitContactMessage,
     updateSettings,
     pingBackend,
-    fetchBusinessMonitoringStatus,
     toasts,
     toast,
     dismissToast,

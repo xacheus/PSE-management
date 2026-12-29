@@ -1,4 +1,14 @@
 {
-  "indexes": [],
+  "indexes": [
+    { "collectionGroup": "monitoredUsers", "queryScope": "COLLECTION", "fields": [ {"fieldPath": "sourceBusiness", "order": "ASCENDING"}, {"fieldPath": "registeredAt", "order": "DESCENDING"} ] },
+    { "collectionGroup": "paymentRecords", "queryScope": "COLLECTION", "fields": [ {"fieldPath": "sourceBusiness", "order": "ASCENDING"}, {"fieldPath": "occurredAt", "order": "DESCENDING"} ] },
+    { "collectionGroup": "financialTransactions", "queryScope": "COLLECTION", "fields": [ {"fieldPath": "sourceBusiness", "order": "ASCENDING"}, {"fieldPath": "occurredAt", "order": "DESCENDING"} ] },
+    { "collectionGroup": "revenueRecords", "queryScope": "COLLECTION", "fields": [ {"fieldPath": "sourceBusiness", "order": "ASCENDING"}, {"fieldPath": "occurredAt", "order": "DESCENDING"} ] },
+    { "collectionGroup": "expenseRecords", "queryScope": "COLLECTION", "fields": [ {"fieldPath": "sourceBusiness", "order": "ASCENDING"}, {"fieldPath": "occurredAt", "order": "DESCENDING"} ] },
+    { "collectionGroup": "monitoredSubscriptions", "queryScope": "COLLECTION", "fields": [ {"fieldPath": "sourceBusiness", "order": "ASCENDING"}, {"fieldPath": "startedAt", "order": "DESCENDING"} ] },
+    { "collectionGroup": "activityRecords", "queryScope": "COLLECTION", "fields": [ {"fieldPath": "sourceBusiness", "order": "ASCENDING"}, {"fieldPath": "occurredAt", "order": "DESCENDING"} ] },
+    { "collectionGroup": "monitoredCatalogue", "queryScope": "COLLECTION", "fields": [ {"fieldPath": "sourceBusiness", "order": "ASCENDING"}, {"fieldPath": "syncedAt", "order": "DESCENDING"} ] },
+    { "collectionGroup": "syncJobs", "queryScope": "COLLECTION", "fields": [ {"fieldPath": "business", "order": "ASCENDING"}, {"fieldPath": "startedAt", "order": "DESCENDING"} ] }
+  ],
   "fieldOverrides": []
 }

@@ -46,7 +46,7 @@ export default function PublicLayout() {
     <>
       <header className="site-header">
         <div className="container nav-inner">
-          <Link to="/" className="brand" aria-label="PSE Businesses — home">
+          <Link to="/" className="brand" aria-label="PSE Businesses, home">
             <Brand />
           </Link>
 
@@ -160,7 +160,7 @@ export default function PublicLayout() {
             <div>
               <Brand />
               <p style={{ marginTop: 16, maxWidth: 340 }}>
-                Pilots Sales Enterprise — one headquarters for our social, marketplace, logistics and
+                Pilots Sales Enterprise, one headquarters for our social, marketplace, logistics and
                 AI automation businesses.
               </p>
             </div>

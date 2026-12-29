@@ -45,8 +45,7 @@ export default function Home() {
               <span className="accent">Every PSE business.</span>
             </h1>
             <p>
-              PSE Businesses is the central home for everything Pilots Sales Enterprise builds and runs —
-              from social networking and marketplaces to delivery and AI-powered communication. Explore
+              PSE Businesses is the central home for everything Pilots Sales Enterprise builds and runs, from social networking and marketplaces to delivery and AI-powered communication. Explore
               the portfolio and meet the companies behind it.
             </p>
             <div className="hero-actions">
@@ -99,7 +98,7 @@ export default function Home() {
             <span className="eyebrow">Business portfolio</span>
             <h2 className="section-title">Our businesses</h2>
             <p className="section-sub">
-              Every PSE business keeps its own brand, product and customers — while PSE Businesses
+              Every PSE business keeps its own brand, product and customers, while PSE Businesses
               provides the shared headquarters for operations, finance and growth.
             </p>
           </Reveal>
@@ -108,7 +107,7 @@ export default function Home() {
             {businesses.map((b, i) => (
               <Reveal key={b.id} delay={(i % 2) * 90}>
                 <article className="card biz-card" style={{ height: '100%' }}>
-                  <SafeImg src={b.image} alt={`${b.name} — ${b.sector}`} className="biz-card-img" />
+                  <SafeImg src={b.image} alt={`${b.name}, ${b.sector}`} className="biz-card-img" />
                   <div className="biz-card-body">
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                       <span className="badge badge-black">{b.sector}</span>
@@ -150,8 +149,7 @@ export default function Home() {
                 <h3>Independent businesses</h3>
                 <p className="muted mb-0">
                   Xacheus, SeedwelHub, CMT and AI Secretary each run as their own platform with their
-                  own customers. PSE Businesses connects them through one secure management layer —
-                  never by merging them into one product.
+                  own customers. PSE Businesses connects them through one secure management layer, never by merging them into one product.
                 </p>
               </div>
             </Reveal>
@@ -161,8 +159,8 @@ export default function Home() {
                 <h3>Security-first administration</h3>
                 <p className="muted mb-0">
                   The management dashboard is private. Every account starts with a standard user role,
-                  and only authorised administrators — verified through Firebase — can reach financial,
-                  customer and user-management tools.
+                  and only authorised administrators can reach financial, customer, monitoring and
+                  user-management tools.
                 </p>
               </div>
             </Reveal>

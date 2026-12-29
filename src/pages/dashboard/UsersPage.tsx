@@ -71,7 +71,7 @@ export default function UsersPage() {
 
   return (
     <>
-      <PageHead title="User management" sub="Accounts on PSE Businesses. New registrations always receive the standard user role — only administrators can promote accounts.">
+      <PageHead title="User management" sub="Accounts on PSE Businesses. New registrations always receive the standard user role, only administrators can promote accounts.">
         <span className="badge badge-black">
           <Users size={13} /> {stats.total} accounts
         </span>
@@ -82,8 +82,8 @@ export default function UsersPage() {
         <span>
           <strong>How roles work:</strong> every registration starts as <strong>user</strong>. Promoting an
           account to <strong>admin</strong> is verified by the secure backend and recorded in the audit log.
-          Nobody can change their own role — the button is disabled for your own account, the backend rejects
-          the request, and Firestore Security Rules block it at the database level too.
+          Nobody can change their own role: the option is disabled for your own account and the request is
+          rejected by the platform's security layer.
         </span>
       </div>
 
@@ -223,14 +223,12 @@ export default function UsersPage() {
 
       <div className="panel mt-24">
         <h3 style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
-          <ShieldAlert size={18} style={{ color: 'var(--brand)' }} /> Bootstrapping the first administrator (Firebase mode)
+          <ShieldAlert size={18} style={{ color: 'var(--brand)' }} /> Access and roles
         </h3>
         <p className="muted mb-0">
-          In production (Firebase connected) there is deliberately no default admin password. Create the
-          owner account through normal registration, then promote it once from the Firebase console
-          (Firestore → users → your document → set <code>role</code> to <code>admin</code>) or with the
-          bundled <code>setUserRole</code> Cloud Function — see <strong>Firebase integrations</strong>.
-          After that, all promotions happen here.
+          Administrators can inspect the monitoring dashboard, financial reporting and customer records.
+          Standard accounts can only use the public website and their own profile. Nobody can change their
+          own role, and every promotion, demotion or suspension is recorded in the audit log.
         </p>
       </div>
 

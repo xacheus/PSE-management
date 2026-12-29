@@ -39,7 +39,7 @@ export default function AuditLogsPage() {
 
   return (
     <>
-      <PageHead title="Audit logs" sub="An immutable trail of administrative actions — who did what, and when. Records cannot be edited or deleted from the dashboard.">
+      <PageHead title="Audit logs" sub="An immutable trail of administrative actions, who did what, and when. Records cannot be edited or deleted from the dashboard.">
         <button type="button" className="btn btn-dark btn-sm" onClick={exportCsv} disabled={logs.length === 0}>
           <Download size={15} /> Export CSV
         </button>

@@ -2,8 +2,8 @@
 
 **PSE Businesses** is the official headquarters platform of **Pilots Sales Enterprise**: a public
 website presenting the PSE portfolio, plus a private, administrator-only management dashboard for
-businesses, services, finances, customers, subscriptions, investments, users, reports and system
-monitoring — backed by **Firebase Authentication + Cloud Firestore**.
+businesses, services, finances, customers, subscriptions, investments, users, reports and **live
+monitoring of every connected business** — backed by **Firebase Authentication + Cloud Firestore**.
 
 > **Branding:** the official PSE logo (deep-teal knot mark) is integrated in the header, footer,
 > dashboard sidebar, sign-in pages and favicon. Palette: logo teal `#358192`, black `#171717`,
@@ -37,7 +37,12 @@ independent and connects through secure integrations.
 - **User management** — Firestore-backed roles; admins promote others, nobody promotes themselves
 - **Announcements · Notifications · Audit logs** (every admin action recorded)
 - **Reports** — per-business performance, category/monthly breakdowns, CSV/JSON exports, print
-- **System monitoring · Firebase integrations · Settings**
+- **Business monitoring** — open CMT, Xacheus, SeedwelHub or AI Secretary to inspect their genuine
+  users, payments, transactions, activity and database collections (read-only, searchable, exportable)
+- **Monitoring centre · Business connections** — sync status, freshness, record volumes and health
+- **Group finance** — consolidated confirmed revenue, costs, refunds, pending payments and custody
+  of other people's money, in original currencies and USD at recorded rates
+- **Settings**
 
 Financial figures are **never invented**: dashboards show zeros/empty states until real records are
 entered.
@@ -49,6 +54,11 @@ entered.
   `firestore.rules` — self-promotion is blocked at every layer and recorded in the audit log.
 - Public reads are limited to portfolio content and published announcements; finance, customer,
   user and audit data are admin-only at the database level.
+- **Business monitoring is read-only.** Each connected business is read through a dedicated
+  least-privilege service account and a read-only guard that removes every write operation from the
+  source handle. PSE never creates, edits, approves, deletes or pays out anything in a source
+  business, and monitoring collections in PSE's own database are `allow write: if false` for clients.
+- Personal details are masked by default; revealing them and viewing monitoring reports are audited.
 
 ## Tech stack
 
@@ -89,7 +99,10 @@ src/
 functions/     setUserRole + onMessageCreated + aiSecretaryStatus + businessMonitoringStatus (deploy with Firebase tools)
 firestore.rules  database-level security (roles, no self-promotion)
 public/images/ current brand assets and optional business photography
-docs/          FIREBASE_SETUP.md · AI_SECRETARY_SETUP.md · MONITORING_SETUP.md (environment variables)
+docs/          FIREBASE_SETUP.md · AI_SECRETARY_SETUP.md · MONITORING_SETUP.md · SECURITY_AUDIT.md
+scripts/       verify-monitoring.mjs (live read-only verification of each business connection)
+functions/     secure backend: roles, notifications, scheduled incremental business monitoring
+functions/test monitoring unit tests (npm test inside functions/)
 ```
 
 ## Deployment on Vercel
@@ -101,12 +114,12 @@ docs/          FIREBASE_SETUP.md · AI_SECRETARY_SETUP.md · MONITORING_SETUP.md
   six `VITE_FIREBASE_*` variables from `.env.example` with the values from your Firebase project's
   web app config, then **redeploy** (Vite embeds env values at build time). Without them the
   deployment disables authentication and database operations until valid configuration is supplied.
-- **Business monitoring service-account keys (server-only secrets):** per-business monitoring
-  credentials are named `PSE_XACHEUS_SERVICE_ACCOUNT_KEY`, `PSE_SEEDWELHUB_SERVICE_ACCOUNT_KEY`,
-  `PSE_CMT_SERVICE_ACCOUNT_KEY` and `PSE_AI_SECRETARY_SERVICE_ACCOUNT_KEY`, set only in the
-  functions environment (`functions/.env.example` / Secret Manager) — never as client/`VITE_`
-  variables. Dashboard → System monitoring reports each one as configured/valid via the admin-only
-  `businessMonitoringStatus` function. See [`docs/MONITORING_SETUP.md`](docs/MONITORING_SETUP.md).
+- **Business monitoring (server-side):** deploy `functions/` (scheduled sync) and the Firestore
+  rules/indexes. Each business's read-only service-account key is set only in the functions
+  environment (`functions/.env.example` / Secret Manager) — never as a client/`VITE_` variable.
+  Verify with `node scripts/verify-monitoring.mjs`. See
+  [`docs/MONITORING_SETUP.md`](docs/MONITORING_SETUP.md) and
+  [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md).
 - **AI Secretary variables (optional, disabled by default):** add the public `VITE_AI_SECRETARY_*`
   variables from `.env.example` (`VITE_AI_SECRETARY_ENABLED`, `VITE_AI_SECRETARY_ENDPOINT_URL`,
   `VITE_AI_SECRETARY_MODEL`) to enable the AI Secretary client in a build. The provider API key is

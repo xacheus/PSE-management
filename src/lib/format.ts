@@ -15,7 +15,7 @@ export function fmtMoney(amount: number, currency = 'ZMW'): string {
   }
 }
 
-export function fmtDate(value?: string): string {
+export function fmtDate(value?: string | null): string {
   if (!value) return '—';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
@@ -26,7 +26,7 @@ export function fmtDate(value?: string): string {
   }).format(d);
 }
 
-export function fmtDateTime(value?: string): string {
+export function fmtDateTime(value?: string | null): string {
   if (!value) return '—';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
