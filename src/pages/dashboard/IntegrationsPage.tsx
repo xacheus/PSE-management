@@ -13,7 +13,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { usePSE } from '../../lib/store';
-import { fmtDateTime } from '../../lib/format';
+import { fmtCount, fmtDateTime } from '../../lib/format';
 import {
   connectionStatusLabel,
   fmtUsd,
@@ -126,7 +126,7 @@ export default function ConnectionsPage() {
                     </div>
                     <div>
                       <dt>People monitored</dt>
-                      <dd>{metrics ? metrics.users.total.toLocaleString() : '—'}</dd>
+                      <dd>{metrics ? fmtCount(metrics.users.total) : '—'}</dd>
                     </div>
                     <div>
                       <dt>Confirmed revenue</dt>

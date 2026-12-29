@@ -15,6 +15,13 @@ export function fmtMoney(amount: number, currency = 'ZMW'): string {
   }
 }
 
+/** Format a count without allowing a missing/invalid stored value to crash a page. */
+export function fmtCount(value: unknown, fallback = '—'): string {
+  if (value === null || value === undefined || value === '') return fallback;
+  const number = Number(value);
+  return Number.isFinite(number) ? number.toLocaleString() : fallback;
+}
+
 export function fmtDate(value?: string | null): string {
   if (!value) return '—';
   const d = new Date(value);

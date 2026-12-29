@@ -27,6 +27,60 @@ const SECTIONS = {
 
 const MANUAL_SYNC_COOLDOWN_MS = 60 * 1000;
 
+/**
+ * Keep expected callable errors intact, but turn an unexpected exception into
+ * a safe, actionable response. The detailed exception stays in Cloud Functions
+ * logs; it must not become a generic browser error or leak credentials.
+ */
+function jsonSafe(value, seen = new WeakSet()) {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (value === undefined || typeof value === 'bigint' || typeof value === 'function' || typeof value === 'symbol') {
+    return null;
+  }
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  if (typeof value !== 'object') return null;
+
+  if (typeof value.toDate === 'function') {
+    try {
+      return jsonSafe(value.toDate(), seen);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof value.path === 'string' && typeof value.id === 'string' && typeof value.collection === 'function') {
+    return value.path;
+  }
+  if (seen.has(value)) return null;
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) return value.map((entry) => jsonSafe(entry, seen));
+    const out = {};
+    for (const [key, entry] of Object.entries(value)) {
+      if (key === '__proto__') continue;
+      out[key] = jsonSafe(entry, seen);
+    }
+    return out;
+  } finally {
+    seen.delete(value);
+  }
+}
+
+function monitoringOnCall(handler) {
+  return onCall(async (request) => {
+    try {
+      return jsonSafe(await handler(request));
+    } catch (err) {
+      if (err instanceof HttpsError) throw err;
+      console.error('[monitoring] unhandled callable error', err);
+      throw new HttpsError(
+        'internal',
+        'The monitoring service could not complete this request. Please try again.',
+      );
+    }
+  });
+}
+
 function centralDb() {
   return getFirestore();
 }
@@ -157,7 +211,7 @@ function matchesSearch(data, search) {
   return haystack.includes(search);
 }
 
-exports.monitoringOverview = onCall(async (request) => {
+exports.monitoringOverview = monitoringOnCall(async (request) => {
   const actor = await requireAdmin(request);
   const result = await engine().overview();
 
@@ -173,7 +227,7 @@ exports.monitoringOverview = onCall(async (request) => {
   return { ok: true, ...result, recentJobs };
 });
 
-exports.monitoringBusiness = onCall(async (request) => {
+exports.monitoringBusiness = monitoringOnCall(async (request) => {
   const actor = await requireAdmin(request);
   const slug = String(request.data?.slug || '');
   const business = BUSINESS_BY_SLUG[slug];
@@ -221,7 +275,7 @@ exports.monitoringBusiness = onCall(async (request) => {
 });
 
 /** Database monitoring: collections, counts, latest timestamps, health. */
-exports.monitoringDatabase = onCall(async (request) => {
+exports.monitoringDatabase = monitoringOnCall(async (request) => {
   const actor = await requireAdmin(request);
   const slug = String(request.data?.slug || '');
   const business = BUSINESS_BY_SLUG[slug];
@@ -233,7 +287,7 @@ exports.monitoringDatabase = onCall(async (request) => {
   return { ok: true, slug, connection };
 });
 
-exports.monitoringSyncNow = onCall(async (request) => {
+exports.monitoringSyncNow = monitoringOnCall(async (request) => {
   const actor = await requireAdmin(request);
   const slug = String(request.data?.slug || '');
   const business = BUSINESS_BY_SLUG[slug];
@@ -260,7 +314,7 @@ exports.monitoringSyncNow = onCall(async (request) => {
 });
 
 /** Administrator records the exchange rates used for USD consolidation. */
-exports.monitoringSaveExchangeRates = onCall(async (request) => {
+exports.monitoringSaveExchangeRates = monitoringOnCall(async (request) => {
   const actor = await requireAdmin(request);
   const ratesInput = request.data?.rates;
   if (!ratesInput || typeof ratesInput !== 'object') {
@@ -292,7 +346,7 @@ exports.monitoringSaveExchangeRates = onCall(async (request) => {
  * Read-only capability report used by the connections screen. Returns only
  * whether a business is connected — never credential details.
  */
-exports.monitoringConnections = onCall(async (request) => {
+exports.monitoringConnections = monitoringOnCall(async (request) => {
   await requireAdmin(request);
   return { ok: true, businesses: connectionsStatus() };
 });
@@ -303,7 +357,7 @@ exports.monitoringConnections = onCall(async (request) => {
  * keeps its original currency and is also converted to USD using the recorded
  * rates, with the conversion timestamp reported alongside.
  */
-exports.monitoringFinance = onCall(async (request) => {
+exports.monitoringFinance = monitoringOnCall(async (request) => {
   await requireAdmin(request);
   const db = centralDb();
   const engineInstance = engine();

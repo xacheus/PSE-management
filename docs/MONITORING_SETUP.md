@@ -55,7 +55,9 @@ PSE handle can never write a source collection.
    `roles/monitoring.viewer`). Never Owner, Editor or the default App Engine /
    Firebase service accounts.
 3. **Interface level.** Monitoring pages have no edit controls; every endpoint
-   is administrator-only and audits each access in `auditLogs`.
+   is administrator-only and audits each access in `auditLogs`. If the callable
+   is unreachable, read-only views may use the same admin-only central snapshot
+   directly and record that fallback in `auditLogs`; they never contact a source.
 4. **Database level.** `firestore.rules` makes every monitoring collection
    `allow read: if isAdmin(); allow write: if false;` — a client cannot create,
    edit or delete a reporting record, so totals cannot be tampered with.
@@ -183,7 +185,7 @@ npm ci
 npm test
 ```
 
-13 tests cover: read-only guard (including bypass attempts), source
+16 tests cover: read-only guard (including bypass attempts), source
 traceability, duplicate prevention across repeated syncs, incremental cursors,
 revenue rules (pending excluded, wallets/payouts/withdrawals never revenue),
 USD consolidation with recorded rates only, unconfigured businesses reporting
@@ -264,6 +266,13 @@ Every imported record carries: `sourceBusiness`, `sourceBusinessName`,
 
 ## 9. Troubleshooting
 
+- **“Business information unavailable” / “internal”** — the browser did not receive a valid callable
+  response. This can be a missing or failed Cloud Functions deployment, a project/region mismatch,
+  CORS/network failure, or an unhandled function exception. Check the Functions logs and confirm that
+  the web app's `VITE_FIREBASE_PROJECT_ID` matches the project containing the functions. Deploy with
+  `firebase deploy --only functions,firestore:rules,firestore:indexes` after setting the server-only
+  credentials. Read-only pages can recover from the existing central snapshot directly; Refresh and
+  exchange-rate writes still require the deployed functions.
 - **“Not connected”** — no key in the functions environment for that business.
 - **“Needs attention”** — open the business → Database. Collections with a read
   problem also record the reason in `integrationHealth`.
