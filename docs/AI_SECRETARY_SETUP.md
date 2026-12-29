@@ -42,6 +42,44 @@ values at build time. The values are parsed in `src/lib/aiSecretary.ts`
 → `disabled` \| `missing-endpoint` \| `configured`) and typed in
 `src/vite-env.d.ts`.
 
+### 1b. AI Secretary's own Firebase project (optional, dedicated)
+
+AI Secretary can run on its **own Firebase project**, separate from the
+main PSE project. Fill these with that project's web app config
+(Firebase console → Project settings → Your apps → Web app → `</>`):
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `VITE_AI_SECRETARY_FIREBASE_API_KEY` | No | Dedicated project `apiKey` (public identifier, not a secret) |
+| `VITE_AI_SECRETARY_FIREBASE_AUTH_DOMAIN` | No | e.g. `pilot-sales-distribution.firebaseapp.com` |
+| `VITE_AI_SECRETARY_FIREBASE_PROJECT_ID` | No | e.g. `pilot-sales-distribution` |
+| `VITE_AI_SECRETARY_FIREBASE_STORAGE_BUCKET` | No | e.g. `pilot-sales-distribution.firebasestorage.app` |
+| `VITE_AI_SECRETARY_FIREBASE_MESSAGING_SENDER_ID` | No | e.g. `729127273727` |
+| `VITE_AI_SECRETARY_FIREBASE_APP_ID` | No | e.g. `1:729127273727:web:...` |
+| `VITE_AI_SECRETARY_FIREBASE_MEASUREMENT_ID` | No | Analytics `measurementId`, e.g. `G-XXXXXXXXXX` |
+
+```env
+VITE_AI_SECRETARY_FIREBASE_API_KEY=AIza...
+VITE_AI_SECRETARY_FIREBASE_AUTH_DOMAIN=pilot-sales-distribution.firebaseapp.com
+VITE_AI_SECRETARY_FIREBASE_PROJECT_ID=pilot-sales-distribution
+VITE_AI_SECRETARY_FIREBASE_STORAGE_BUCKET=pilot-sales-distribution.firebasestorage.app
+VITE_AI_SECRETARY_FIREBASE_MESSAGING_SENDER_ID=729127273727
+VITE_AI_SECRETARY_FIREBASE_APP_ID=1:729127273727:web:...
+VITE_AI_SECRETARY_FIREBASE_MEASUREMENT_ID=G-XXXXXXXXXX
+```
+
+When these are empty, AI Secretary **falls back per-field to the main
+`VITE_FIREBASE_*` values** — so a single-project deployment only needs
+one set. When set, `src/lib/aiSecretaryFirebase.ts` initialises a
+**named app** (`"ai-secretary"`, never colliding with the main default
+app) and enables **Google Analytics** when a `measurementId` is present
+(the equivalent of `initializeApp(firebaseConfig)` + `getAnalytics(app)`
+from the Firebase web snippet). These values are public project
+identifiers, not secrets — real security comes from Authentication +
+Firestore Security Rules. Never commit `.env.local`; set the same
+variables in your host's environment settings (e.g. Vercel) and
+redeploy.
+
 ## 2. Server-only variables — `functions/` environment
 
 Copy `functions/.env.example` to `functions/.env` for local emulation, or set
@@ -81,7 +119,10 @@ firebase deploy --only functions
 
 1. **Browser side:** Dashboard → Firebase integrations shows the AI Secretary
    status badge (`Configured` / `Enabled — endpoint missing` / `Disabled`),
-   the enabled flag, endpoint URL and model for the current build.
+   the enabled flag, endpoint URL, model, Firebase project (dedicated vs
+   main-project fallback), app/Analytics state and masked API key for the
+   current build. Dashboard → System monitoring has matching
+   `AI Secretary` and `AI Secretary Firebase` health rows.
 2. **Server side:** the admin-only callable `aiSecretaryStatus`
    (`functions/index.js`) returns `{ enabled, providerConfigured, model,
    maxOutputTokens, temperature }` — presence flags and limits only, never
