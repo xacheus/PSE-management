@@ -5,9 +5,14 @@
 // business: the monitoring endpoints are read-only, administrator-only and
 // audit-logged, and every page renders without edit controls.
 
-import { getApp, getApps, initializeApp } from 'firebase/app';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { firebaseConfig, isFirebaseConfigured } from './firebase';
+import { getFirebase, isFirebaseConfigured, type FirebaseHandles } from './firebase';
+import {
+  readBusinessSnapshot,
+  readDatabaseSnapshot,
+  readFinanceSnapshot,
+  readOverviewSnapshot,
+  type MonitoringBusinessMeta,
+} from './monitoringFallback';
 
 export type ConnectionStatus =
   | 'connected'
@@ -162,25 +167,125 @@ export interface SectionQuery {
 
 const UNAVAILABLE =
   'Business monitoring is not available right now. Please contact your system administrator.';
+const FUNCTION_UNAVAILABLE =
+  'Business monitoring could not be reached. Check the Cloud Functions deployment and your connection, then try again.';
 
-function functionsClient() {
-  if (!isFirebaseConfigured) return null;
-  const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-  return getFunctions(app);
+function errorCode(err: unknown): string {
+  return String((err as { code?: unknown } | null)?.code || '').toLowerCase();
 }
 
-async function call<T>(name: string, payload: Record<string, unknown>): Promise<T> {
-  const functions = functionsClient();
-  if (!functions) throw new Error(UNAVAILABLE);
+function errorMessage(err: unknown): string {
+  return String((err as { message?: unknown } | null)?.message || '');
+}
+
+/** Only read APIs may use the central snapshot when the callable is unavailable. */
+function canUseSnapshot(err: unknown): boolean {
+  const code = errorCode(err);
+  if (
+    code.includes('permission-denied') ||
+    code.includes('unauthenticated') ||
+    code.includes('invalid-argument') ||
+    code.includes('resource-exhausted')
+  ) {
+    return false;
+  }
+  // A local Firebase initialisation error, a network/CORS failure, a missing
+  // function, or an internal callable error can all be recovered by reading
+  // the same admin-only central collections directly.
+  return true;
+}
+
+function friendlyError(err: unknown): string {
+  const raw = errorMessage(err);
+  // Callable errors arrive prefixed; show the human sentence only.
+  const cleaned = raw.replace(/^.*?:\s*/, '').trim();
+  const code = errorCode(err);
+  const normalized = cleaned.toLowerCase();
+  if (cleaned === UNAVAILABLE) return UNAVAILABLE;
+  if (
+    !cleaned ||
+    ['internal', 'unknown', 'not-found', 'unavailable', 'network error', 'failed to fetch'].includes(normalized) ||
+    code.includes('internal') ||
+    code.includes('unavailable')
+  ) {
+    return FUNCTION_UNAVAILABLE;
+  }
+  return cleaned;
+}
+
+/** Apply the same administrator check before using direct Firestore reads. */
+async function requireSnapshotAdmin(h: FirebaseHandles): Promise<void> {
+  const user = h.auth.currentUser;
+  if (!user) throw new Error('You must be signed in.');
+  const snap = await h.fs.getDoc(h.fs.doc(h.db, 'users', user.uid));
+  if (!snap.exists() || snap.data()?.role !== 'admin') {
+    throw new Error('Only PSE administrators can open business monitoring.');
+  }
+}
+
+/** Keep the audit trail when a read is recovered through direct Firestore access. */
+async function auditSnapshotRead(h: FirebaseHandles, name: string, payload: Record<string, unknown>): Promise<void> {
+  const user = h.auth.currentUser;
+  if (!user) return;
+  const action =
+    name === 'monitoringOverview'
+      ? 'monitoring.overview.view'
+      : name === 'monitoringBusiness'
+        ? 'monitoring.business.view'
+        : name === 'monitoringDatabase'
+          ? 'monitoring.database.view'
+          : name === 'monitoringFinance'
+            ? 'monitoring.finance.view'
+            : 'monitoring.read';
+  const target =
+    name === 'monitoringBusiness' || name === 'monitoringDatabase'
+      ? String(payload.slug || 'unknown')
+      : 'all businesses';
   try {
-    const callable = httpsCallable<Record<string, unknown>, T>(functions, name);
+    await h.fs.addDoc(h.fs.collection(h.db, 'auditLogs'), {
+      actorEmail: user.email || user.uid,
+      action,
+      target,
+      details: `Central snapshot fallback${payload.revealPersonal === true ? ' · personal details revealed' : ''}`,
+      createdAt: new Date().toISOString(),
+    });
+  } catch {
+    // Auditing must never turn a successful read into a failed page.
+  }
+}
+
+async function call<T>(
+  name: string,
+  payload: Record<string, unknown>,
+  snapshot?: (h: FirebaseHandles) => Promise<T>,
+): Promise<T> {
+  let failure: unknown;
+  try {
+    if (!isFirebaseConfigured) throw new Error(UNAVAILABLE);
+    // Use the exact app and auth instance owned by the store. Creating a
+    // second default app here can select the wrong project or race lazy init.
+    const h = await getFirebase();
+    if (!h) throw new Error(UNAVAILABLE);
+    const functions = h.functionsApi.getFunctions(h.app);
+    const callable = h.functionsApi.httpsCallable<Record<string, unknown>, T>(functions, name);
     const result = await callable(payload);
     return result.data;
   } catch (err) {
-    const message = (err as { message?: string })?.message || '';
-    // Callable errors arrive prefixed; show the human sentence only.
-    const cleaned = message.replace(/^.*?:\s*/, '').trim();
-    throw new Error(cleaned && cleaned.length > 3 ? cleaned : UNAVAILABLE);
+    failure = err;
+    if (snapshot && canUseSnapshot(err)) {
+      try {
+        const h = await getFirebase();
+        if (h) {
+          await requireSnapshotAdmin(h);
+          const result = await snapshot(h);
+          await auditSnapshotRead(h, name, payload);
+          return result;
+        }
+      } catch (fallbackError) {
+        failure = fallbackError;
+      }
+    }
+    throw new Error(friendlyError(failure));
   }
 }
 
@@ -224,17 +329,27 @@ export interface FinanceReport {
 }
 
 export const monitoringApi = {
-  overview: () => call<MonitoringOverview & { ok: boolean }>('monitoringOverview', {}),
+  overview: () =>
+    call<MonitoringOverview & { ok: boolean }>('monitoringOverview', {}, (h) =>
+      readOverviewSnapshot(h, CONNECTED_BUSINESSES),
+    ),
   business: (query: SectionQuery) =>
-    call<BusinessDetail & { ok: boolean }>('monitoringBusiness', { ...query }),
+    call<BusinessDetail & { ok: boolean }>('monitoringBusiness', { ...query }, (h) =>
+      readBusinessSnapshot(h, query, CONNECTED_BUSINESSES),
+    ),
   database: (slug: string) =>
-    call<{ ok: boolean; connection: BusinessConnection | null }>('monitoringDatabase', { slug }),
+    call<{ ok: boolean; connection: BusinessConnection | null }>('monitoringDatabase', { slug }, (h) =>
+      readDatabaseSnapshot(h, slug, CONNECTED_BUSINESSES),
+    ),
   syncNow: (slug: string) =>
     call<{ ok: boolean; result: { status: string; documentsRead: number; recordsWritten: number; errors: string[] } }>(
       'monitoringSyncNow',
       { slug },
     ),
-  finance: () => call<FinanceReport & { ok: boolean }>('monitoringFinance', {}),
+  finance: () =>
+    call<FinanceReport & { ok: boolean }>('monitoringFinance', {}, (h) =>
+      readFinanceSnapshot(h, CONNECTED_BUSINESSES),
+    ),
   saveExchangeRates: (rates: Record<string, number>) =>
     call<{ ok: boolean; rates: Record<string, { rate: number; asOf: string }>; updatedAt: string }>(
       'monitoringSaveExchangeRates',
@@ -243,11 +358,39 @@ export const monitoringApi = {
 };
 
 /** The four connected businesses, used for stable ordering and friendly names. */
-export const CONNECTED_BUSINESSES: Array<{ slug: string; name: string; shortName: string }> = [
-  { slug: 'cmt', name: 'CMT Chama Mobility Transport', shortName: 'CMT' },
-  { slug: 'xacheus', name: 'Xacheus Social Platform', shortName: 'Xacheus' },
-  { slug: 'seedwelhub', name: 'SeedwelHub Marketplace', shortName: 'SeedwelHub' },
-  { slug: 'ai-secretary', name: 'AI Secretary', shortName: 'AI Secretary' },
+export const CONNECTED_BUSINESSES: MonitoringBusinessMeta[] = [
+  {
+    slug: 'cmt',
+    name: 'CMT Chama Mobility Transport',
+    shortName: 'CMT',
+    sector: 'Mobility, rides and deliveries',
+    website: 'https://cmt-psi-nine.vercel.app/',
+    currency: 'ZMW',
+  },
+  {
+    slug: 'xacheus',
+    name: 'Xacheus Social Platform',
+    shortName: 'Xacheus',
+    sector: 'Social platform, creators and marketplace',
+    website: 'https://xacheus.com/',
+    currency: 'ZMW',
+  },
+  {
+    slug: 'seedwelhub',
+    name: 'SeedwelHub Marketplace',
+    shortName: 'SeedwelHub',
+    sector: 'Multi-vendor marketplace',
+    website: 'https://seedwelhub.vercel.app/',
+    currency: 'ZMW',
+  },
+  {
+    slug: 'ai-secretary',
+    name: 'AI Secretary',
+    shortName: 'AI Secretary',
+    sector: 'Business communication and automation',
+    website: 'https://ai-assistant-platform-eta.vercel.app/',
+    currency: 'USD',
+  },
 ];
 
 export function connectionStatusLabel(status?: ConnectionStatus | null): string {

@@ -23,7 +23,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { usePSE } from '../../lib/store';
-import { downloadCsv, fmtDate, fmtDateTime, fmtMoney } from '../../lib/format';
+import { downloadCsv, fmtCount, fmtDate, fmtDateTime, fmtMoney } from '../../lib/format';
 import {
   CONNECTED_BUSINESSES,
   connectionStatusLabel,
@@ -79,6 +79,7 @@ function text(row: MonitoringRow, key: string): string {
 
 function amount(row: MonitoringRow, key = 'amount'): number | null {
   const value = row[key];
+  if (value === null || value === undefined || value === '') return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
@@ -184,7 +185,7 @@ export default function BusinessMonitorPage() {
 
   const metrics: BusinessMetrics | null = useMemo(() => detail?.metrics ?? null, [detail]);
   const connection = detail?.connection ?? null;
-  const primary = metrics ? Object.values(metrics.money)[0] : null;
+  const primary = metrics ? Object.values(metrics.money || {})[0] : null;
   const rates = metrics?.money ?? {};
 
   if (!businessMeta) {
@@ -438,7 +439,7 @@ export default function BusinessMonitorPage() {
                 <tr key={collection.name}>
                   <td><strong>{collection.label || collection.name}</strong></td>
                   <td style={{ textTransform: 'capitalize' }}>{collection.entity}</td>
-                  <td style={{ textAlign: 'right' }}>{collection.docCount === null ? '—' : collection.docCount.toLocaleString()}</td>
+                  <td style={{ textAlign: 'right' }}>{fmtCount(collection.docCount)}</td>
                   <td>{collection.latestAt ? fmtDateTime(collection.latestAt) : '—'}</td>
                   <td>
                     {collection.error ? (
@@ -489,20 +490,20 @@ export default function BusinessMonitorPage() {
           <div className="panel" style={{ marginBottom: 0 }}>
             <h2>Business overview</h2>
             <ul className="list-plain">
-              <li><span>Registered users</span><strong>{metrics.users.total.toLocaleString()}</strong></li>
-              <li><span>Active accounts</span><strong>{metrics.users.active === null ? 'Not recorded' : metrics.users.active.toLocaleString()}</strong></li>
-              <li><span>Currently online</span><strong>{metrics.users.online === null ? 'Not available' : metrics.users.online.toLocaleString()}</strong></li>
-              <li><span>New registrations (30 days)</span><strong>{metrics.users.newLast30Days.toLocaleString()}</strong></li>
-              <li><span>Confirmed payments</span><strong>{metrics.payments.confirmed === null ? '—' : metrics.payments.confirmed.toLocaleString()}</strong></li>
-              <li><span>Pending payments</span><strong>{metrics.payments.pending === null ? '—' : metrics.payments.pending.toLocaleString()}</strong></li>
-              <li><span>Active subscriptions</span><strong>{metrics.subscriptions.active.toLocaleString()}</strong></li>
+              <li><span>Registered users</span><strong>{fmtCount(metrics.users.total)}</strong></li>
+              <li><span>Active accounts</span><strong>{fmtCount(metrics.users.active, 'Not recorded')}</strong></li>
+              <li><span>Currently online</span><strong>{fmtCount(metrics.users.online, 'Not available')}</strong></li>
+              <li><span>New registrations (30 days)</span><strong>{fmtCount(metrics.users.newLast30Days)}</strong></li>
+              <li><span>Confirmed payments</span><strong>{fmtCount(metrics.payments.confirmed)}</strong></li>
+              <li><span>Pending payments</span><strong>{fmtCount(metrics.payments.pending)}</strong></li>
+              <li><span>Active subscriptions</span><strong>{fmtCount(metrics.subscriptions.active)}</strong></li>
               <li><span>Latest database synchronization</span><strong>{fmtDateTime(connection?.lastSyncAt)}</strong></li>
             </ul>
           </div>
 
           <div className="panel" style={{ marginBottom: 0 }}>
             <h2>Financial position by currency</h2>
-            {Object.values(metrics.money).length ? (
+            {Object.values(metrics.money || {}).length ? (
               <div className="table-wrap" style={{ border: 'none', boxShadow: 'none' }}>
                 <table className="tbl" style={{ minWidth: 420 }}>
                   <thead>
@@ -634,7 +635,7 @@ export default function BusinessMonitorPage() {
                 <span className="kpi-label">Registered users</span>
                 <span className="kpi-icon"><Users size={19} /></span>
               </div>
-              <span className="kpi-value">{(metrics?.users.total ?? 0).toLocaleString()}</span>
+              <span className="kpi-value">{fmtCount(metrics?.users.total, '0')}</span>
               <span className="muted small">
                 {metrics?.users.online === null
                   ? 'Presence not recorded by this business'
@@ -646,7 +647,7 @@ export default function BusinessMonitorPage() {
                 <span className="kpi-label">Confirmed payments</span>
                 <span className="kpi-icon"><CheckCircle2 size={19} /></span>
               </div>
-              <span className="kpi-value">{(metrics?.payments.confirmed ?? 0).toLocaleString()}</span>
+              <span className="kpi-value">{fmtCount(metrics?.payments.confirmed, '0')}</span>
               <span className="muted small">{fmtUsd(metrics?.usdTotal?.grossVolume ?? 0)} processed value</span>
             </div>
             <div className="kpi-card">
@@ -746,7 +747,7 @@ export default function BusinessMonitorPage() {
               </div>
               <div className="spacer" />
               <span className="muted small">
-                {total === null ? `${rows.length} shown` : `${rows.length} of ${total.toLocaleString()} records`}
+                {total === null ? `${rows.length} shown` : `${rows.length} of ${fmtCount(total)} records`}
               </span>
             </div>
           )}

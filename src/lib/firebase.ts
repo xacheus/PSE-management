@@ -55,6 +55,7 @@ export interface FsApi {
   limit: typeof import('firebase/firestore').limit;
   onSnapshot: typeof import('firebase/firestore').onSnapshot;
   orderBy: typeof import('firebase/firestore').orderBy;
+  where: typeof import('firebase/firestore').where;
   query: typeof import('firebase/firestore').query;
   setDoc: typeof import('firebase/firestore').setDoc;
   updateDoc: typeof import('firebase/firestore').updateDoc;
@@ -98,7 +99,7 @@ export function getFirebase(): Promise<FirebaseHandles | null> {
   if (!handlesPromise) {
     handlesPromise = (async (): Promise<FirebaseHandles | null> => {
       try {
-        const { initializeApp } = await import('firebase/app');
+        const { initializeApp, getApp, getApps } = await import('firebase/app');
         const { getAuth } = await import('firebase/auth');
         const { getFirestore } = await import('firebase/firestore');
         const { getAnalytics } = await import('firebase/analytics');
@@ -113,6 +114,7 @@ export function getFirebase(): Promise<FirebaseHandles | null> {
           limit,
           onSnapshot,
           orderBy,
+          where,
           query,
           setDoc,
           updateDoc,
@@ -127,7 +129,12 @@ export function getFirebase(): Promise<FirebaseHandles | null> {
         } = await import('firebase/auth');
         const { getFunctions, httpsCallable } = await import('firebase/functions');
 
-        const app = initializeApp(firebaseConfig);
+        // Reuse the default app when another module has already created it.
+        // This matters during lazy loading: a second initializeApp() would
+        // otherwise disable the whole backend before auth can be restored.
+        const app = getApps().some((candidate) => candidate.name === '[DEFAULT]')
+          ? getApp()
+          : initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
         let analytics: Analytics | null = null;
@@ -153,6 +160,7 @@ export function getFirebase(): Promise<FirebaseHandles | null> {
             limit,
             onSnapshot,
             orderBy,
+            where,
             query,
             setDoc,
             updateDoc,

@@ -109,7 +109,7 @@ export default function GroupFinancePage() {
           Month: month.month,
           Currency: business.currency,
           'Revenue (native)': month.usd && business.fxRate ? (month.usd / business.fxRate).toFixed(2) : '',
-          'Revenue (USD)': month.usd.toFixed(2),
+          'Revenue (USD)': Number.isFinite(month.usd) ? month.usd.toFixed(2) : '',
           Records: month.count,
         })),
       ),
