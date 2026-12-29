@@ -123,8 +123,8 @@ alter table public.sync_jobs enable row level security;
 -- Profiles: users may read/update only their safe own profile fields; admins manage profiles.
 create policy "profiles_select_own_or_admin" on public.profiles for select using (id = auth.uid() or public.is_pse_admin());
 create policy "profiles_update_own_safe_or_admin" on public.profiles for update
-using (id = auth.uid() or public.is_pse_admin())
-with check ((id = auth.uid() and role = public.current_pse_role()) or public.is_pse_admin());
+using (id = auth.uid() or (public.is_pse_admin() and id <> auth.uid()))
+with check ((id = auth.uid() and role = public.current_pse_role()) or (public.is_pse_admin() and id <> auth.uid()));
 
 -- Public portfolio content; all writes require an administrator.
 create policy "businesses_public_read" on public.businesses for select using (true);
