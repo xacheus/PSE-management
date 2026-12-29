@@ -88,7 +88,7 @@ export default function NotificationsPage() {
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <strong>{n.title}</strong>
-                {!n.read && <span className="badge badge-red" style={{ marginLeft: 8 }}>New</span>}
+                {!n.read && <span className="badge badge-brand" style={{ marginLeft: 8 }}>New</span>}
                 <p className="muted mb-0 mt-16" style={{ marginTop: 4 }}>{n.body}</p>
                 <div className="muted small">{fmtDateTime(n.createdAt)}</div>
               </div>

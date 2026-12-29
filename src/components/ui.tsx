@@ -270,7 +270,7 @@ export function BusinessStatusBadge({ status }: { status: string }) {
 }
 
 export function RoleBadge({ role }: { role: string }) {
-  return role === 'admin' ? <span className="badge badge-red">Admin</span> : <span className="badge">User</span>;
+  return role === 'admin' ? <span className="badge badge-brand">Admin</span> : <span className="badge">User</span>;
 }
 
 export function SubscriptionBadge({ status }: { status: string }) {

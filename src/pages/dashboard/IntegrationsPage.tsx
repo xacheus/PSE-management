@@ -215,7 +215,7 @@ export default function IntegrationsPage() {
 
       <div className="panel mt-24">
         <h2 style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
-          <ShieldCheck size={19} style={{ color: '#D62828' }} /> Going live — step by step
+          <ShieldCheck size={19} style={{ color: 'var(--brand)' }} /> Going live — step by step
         </h2>
         <p className="muted">
           Until step 4 is complete, this deployment stays in clearly-labelled local demo mode. The full
@@ -226,7 +226,7 @@ export default function IntegrationsPage() {
           {steps.map((s, i) => (
             <li key={s.title}>
               <strong>
-                <span className="badge badge-red" style={{ marginRight: 8 }}>{i + 1}</span>
+                <span className="badge badge-brand" style={{ marginRight: 8 }}>{i + 1}</span>
                 {s.title}
               </strong>
               <p className="muted" style={{ margin: '4px 0 0' }}>{s.body}</p>

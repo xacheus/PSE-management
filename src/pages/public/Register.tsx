@@ -42,7 +42,7 @@ export default function Register() {
     return (
       <div className="auth-shell">
         <div className="auth-card page-transition" style={{ textAlign: 'center' }}>
-          <span className="icon-tile red" style={{ margin: '0 auto 18px' }}>
+          <span className="icon-tile brand" style={{ margin: '0 auto 18px' }}>
             <CheckCircle2 size={26} />
           </span>
           <h1>Account created</h1>
@@ -71,9 +71,7 @@ export default function Register() {
   return (
     <div className="auth-shell">
       <div className="auth-card page-transition">
-        <span className="icon-tile red" style={{ marginBottom: 18 }}>
-          <UserPlus size={24} />
-        </span>
+        <img src="/images/logo.png" alt="PSE Businesses logo" className="auth-logo" />
         <h1>Create your account</h1>
         <p className="muted mb-24">
           Register once for PSE Businesses. New accounts always start with the standard user role.

@@ -34,7 +34,7 @@ export default function BusinessDetail() {
         <div className="container">
           <div className="page-hero-inner">
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-              <span className="badge badge-red">{business.sector}</span>
+              <span className="badge badge-brand">{business.sector}</span>
               <BusinessStatusBadge status={business.status} />
             </div>
             <h1>{business.name}</h1>
@@ -98,7 +98,7 @@ export default function BusinessDetail() {
                     <div className="card card-pad" style={{ height: '100%' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                         <h3 style={{ fontSize: '1.05rem', marginBottom: 0 }}>{s.name}</h3>
-                        <span className="badge badge-red-soft">{s.priceLabel}</span>
+                        <span className="badge badge-brand-soft">{s.priceLabel}</span>
                       </div>
                       <p className="muted mt-16" style={{ marginBottom: 0 }}>{s.description}</p>
                     </div>

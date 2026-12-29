@@ -31,7 +31,7 @@ export default function Businesses() {
       <section className="page-hero">
         <div className="container">
           <div className="page-hero-inner">
-            <span className="eyebrow" style={{ color: '#ff7b7b' }}>Portfolio</span>
+            <span className="eyebrow" style={{ color: '#7FD1E3' }}>Portfolio</span>
             <h1>Our businesses</h1>
             <p>
               Four growing companies, one enterprise. Each PSE business operates independently under its

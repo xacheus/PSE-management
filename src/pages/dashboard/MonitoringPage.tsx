@@ -128,7 +128,7 @@ export default function MonitoringPage() {
       <div className="split-grid">
         <div className="panel" style={{ marginBottom: 0 }}>
           <h2 style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
-            <Activity size={19} style={{ color: '#D62828' }} /> Health checks
+            <Activity size={19} style={{ color: 'var(--brand)' }} /> Health checks
           </h2>
           {rows.map((r) => (
             <div className="health-row" key={r.label}>

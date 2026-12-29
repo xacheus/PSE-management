@@ -39,7 +39,7 @@ export default function Home() {
         <img className="hero-bg" src="/images/hero.jpg" alt="PSE Businesses team collaborating in a modern office" />
         <div className="container">
           <div className="hero-content">
-            <span className="eyebrow" style={{ color: '#ff7b7b' }}>Pilots Sales Enterprise</span>
+            <span className="eyebrow" style={{ color: '#7FD1E3' }}>Pilots Sales Enterprise</span>
             <h1>
               One headquarters.<br />
               <span className="accent">Every PSE business.</span>
@@ -146,7 +146,7 @@ export default function Home() {
           <div className="grid grid-3 mt-32">
             <Reveal>
               <div className="card card-pad" style={{ height: '100%' }}>
-                <span className="icon-tile red"><Layers size={24} /></span>
+                <span className="icon-tile brand"><Layers size={24} /></span>
                 <h3>Independent businesses</h3>
                 <p className="muted mb-0">
                   Xacheus, SeedwelHub, CMT and AI Secretary each run as their own platform with their
@@ -250,7 +250,7 @@ export default function Home() {
                 <Reveal key={a.id} delay={i * 90}>
                   <article className="card card-pad" style={{ height: '100%' }}>
                     <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-                      <span className="badge badge-red-soft">{a.category}</span>
+                      <span className="badge badge-brand-soft">{a.category}</span>
                       <span className="muted small">{fmtDate(a.createdAt)}</span>
                     </div>
                     <h3 style={{ fontSize: '1.05rem' }}>{a.title}</h3>
@@ -274,7 +274,7 @@ export default function Home() {
       <section className="section-dark section">
         <div className="container center">
           <Reveal>
-            <span className="eyebrow" style={{ color: '#ff7b7b' }}>Work with PSE</span>
+            <span className="eyebrow" style={{ color: '#7FD1E3' }}>Work with PSE</span>
             <h2 className="section-title">Talk to Pilots Sales Enterprise</h2>
             <p className="section-sub" style={{ margin: '0 auto' }}>
               Questions about a business, a service, delivery, selling or automation? Send us a message

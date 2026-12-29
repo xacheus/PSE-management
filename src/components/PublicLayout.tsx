@@ -14,12 +14,15 @@ const NAV = [
 
 export function Brand({ dark = false }: { dark?: boolean }) {
   return (
-    <span className="brand-mark" aria-label="PSE Businesses">
-      <span className="pse" style={dark ? { color: '#171717' } : undefined}>
-        PSE<span> Businesses</span>
-      </span>
-      <span className="sub" style={dark ? { color: '#777' } : undefined}>
-        Pilots Sales Enterprise
+    <span className="brand-lockup" aria-label="PSE Businesses">
+      <img src="/images/logo-transparent.png" alt="" className="brand-logo" />
+      <span className="brand-mark">
+        <span className="pse" style={dark ? { color: '#171717' } : undefined}>
+          PSE<span> Businesses</span>
+        </span>
+        <span className="sub" style={dark ? { color: '#777' } : undefined}>
+          Pilots Sales Enterprise
+        </span>
       </span>
     </span>
   );
@@ -61,7 +64,7 @@ export default function PublicLayout() {
                     style={{
                       marginLeft: 6,
                       background: '#fff',
-                      color: '#D62828',
+                      color: 'var(--brand)',
                       borderRadius: 999,
                       padding: '0 7px',
                       fontSize: '0.72rem',

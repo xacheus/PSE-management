@@ -195,7 +195,7 @@ export default function SettingsPage() {
         <div>
           <form className="panel" onSubmit={saveProfile}>
             <h2 style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
-              <UserRound size={19} style={{ color: '#D62828' }} /> My administrator profile
+              <UserRound size={19} style={{ color: 'var(--brand)' }} /> My administrator profile
             </h2>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
               <span className="muted small">Signed in as</span>
@@ -216,7 +216,7 @@ export default function SettingsPage() {
 
           <form className="panel" onSubmit={savePassword} style={{ marginBottom: 0 }}>
             <h2 style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
-              <KeyRound size={19} style={{ color: '#D62828' }} /> Change password
+              <KeyRound size={19} style={{ color: 'var(--brand)' }} /> Change password
             </h2>
             <TextField
               label="New password"

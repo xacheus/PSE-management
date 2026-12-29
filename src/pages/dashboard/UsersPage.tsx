@@ -135,14 +135,14 @@ export default function UsersPage() {
               {users.map((u) => {
                 const isSelf = user?.id === u.id;
                 return (
-                  <tr key={u.id} style={isSelf ? { background: '#fff8f8' } : undefined}>
+                  <tr key={u.id} style={isSelf ? { background: '#F0F7F9' } : undefined}>
                     <td>
                       <div style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 220 }}>
                         <span className="avatar">{initials(u.displayName || u.email)}</span>
                         <span>
                           <strong>
                             {u.displayName}
-                            {isSelf && <span className="badge badge-red-soft" style={{ marginLeft: 8 }}>You</span>}
+                            {isSelf && <span className="badge badge-brand-soft" style={{ marginLeft: 8 }}>You</span>}
                           </strong>
                           <div className="muted small">{u.email}</div>
                         </span>
@@ -223,7 +223,7 @@ export default function UsersPage() {
 
       <div className="panel mt-24">
         <h3 style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
-          <ShieldAlert size={18} style={{ color: '#D62828' }} /> Bootstrapping the first administrator (Firebase mode)
+          <ShieldAlert size={18} style={{ color: 'var(--brand)' }} /> Bootstrapping the first administrator (Firebase mode)
         </h3>
         <p className="muted mb-0">
           In production (Firebase connected) there is deliberately no default admin password. Create the

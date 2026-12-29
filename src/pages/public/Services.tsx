@@ -22,7 +22,7 @@ export default function Services() {
       <section className="page-hero">
         <div className="container">
           <div className="page-hero-inner">
-            <span className="eyebrow" style={{ color: '#ff7b7b' }}>Services</span>
+            <span className="eyebrow" style={{ color: '#7FD1E3' }}>Services</span>
             <h1>Services across PSE</h1>
             <p>
               Practical services from every business in the Pilots Sales Enterprise portfolio — social,
@@ -59,13 +59,13 @@ export default function Services() {
                     <article className="card" style={{ height: '100%' }}>
                       {biz && <SafeImg src={biz.image} alt={biz.name} className="biz-card-img" />}
                       <div className="biz-card-body">
-                        <span className="badge badge-red-soft" style={{ alignSelf: 'flex-start' }}>
+                        <span className="badge badge-brand-soft" style={{ alignSelf: 'flex-start' }}>
                           {bizName(s.businessId)}
                         </span>
                         <h3 style={{ fontSize: '1.08rem' }}>{s.name}</h3>
                         <p>{s.description}</p>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                          <strong style={{ color: '#D62828' }}>{s.priceLabel}</strong>
+                          <strong style={{ color: 'var(--brand)' }}>{s.priceLabel}</strong>
                           <Link to="/contact" className="btn btn-dark btn-sm">
                             Enquire <ArrowRight size={14} />
                           </Link>

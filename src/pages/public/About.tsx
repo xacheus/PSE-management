@@ -44,7 +44,7 @@ export default function About() {
       <section className="page-hero">
         <div className="container">
           <div className="page-hero-inner">
-            <span className="eyebrow" style={{ color: '#ff7b7b' }}>About us</span>
+            <span className="eyebrow" style={{ color: '#7FD1E3' }}>About us</span>
             <h1>Pilots Sales Enterprise</h1>
             <p>
               PSE Businesses is the official headquarters platform of Pilots Sales Enterprise — the
@@ -145,7 +145,7 @@ export default function About() {
         <div className="container">
           <div className="two-col">
             <Reveal>
-              <span className="icon-tile red" style={{ width: 58, height: 58 }}>
+              <span className="icon-tile brand" style={{ width: 58, height: 58 }}>
                 <LockKeyhole size={27} />
               </span>
               <h2 className="section-title">Security &amp; access, explained</h2>
@@ -163,7 +163,7 @@ export default function About() {
             <Reveal delay={120}>
               <div className="card card-pad" style={{ background: '#222', borderColor: '#333' }}>
                 <h3 style={{ color: '#fff', display: 'flex', gap: 10, alignItems: 'center' }}>
-                  <Users size={20} style={{ color: '#ff7b7b' }} /> Access at a glance
+                  <Users size={20} style={{ color: '#7FD1E3' }} /> Access at a glance
                 </h3>
                 <ul className="list-plain" style={{ color: '#d8d8d8' }}>
                   <li style={{ borderColor: '#333' }}>
@@ -176,7 +176,7 @@ export default function About() {
                   </li>
                   <li style={{ borderColor: '#333' }}>
                     <span>Authorised administrators</span>
-                    <span className="badge badge-red">Role: admin</span>
+                    <span className="badge badge-brand">Role: admin</span>
                   </li>
                   <li style={{ borderColor: '#333' }}>
                     <span>Self-promotion</span>

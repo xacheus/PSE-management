@@ -292,12 +292,12 @@ export default function CustomersPage() {
                 <article
                   key={m.id}
                   className="card card-pad"
-                  style={{ borderLeft: m.read ? undefined : '4px solid #D62828', padding: 20 }}
+                  style={{ borderLeft: m.read ? undefined : '4px solid var(--brand)', padding: 20 }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
                     <div style={{ minWidth: 0 }}>
                       <strong>{m.subject}</strong>{' '}
-                      {!m.read && <span className="badge badge-red">New</span>}
+                      {!m.read && <span className="badge badge-brand">New</span>}
                       <div className="muted small">
                         {m.name} · <a href={`mailto:${m.email}`}>{m.email}</a> · {fmtDateTime(m.createdAt)}
                       </div>

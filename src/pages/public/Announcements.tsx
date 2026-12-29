@@ -15,7 +15,7 @@ export default function Announcements() {
       <section className="page-hero">
         <div className="container">
           <div className="page-hero-inner">
-            <span className="eyebrow" style={{ color: '#ff7b7b' }}>Newsroom</span>
+            <span className="eyebrow" style={{ color: '#7FD1E3' }}>Newsroom</span>
             <h1>Announcements</h1>
             <p>Official news from PSE Businesses and every business in the Pilots Sales Enterprise portfolio.</p>
           </div>
@@ -29,7 +29,7 @@ export default function Announcements() {
               <Reveal key={a.id} delay={Math.min(i, 3) * 80}>
                 <article className="announcement-item">
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-                    <span className="badge badge-red">{a.category}</span>
+                    <span className="badge badge-brand">{a.category}</span>
                     {a.pinned && (
                       <span className="badge badge-black">
                         <Pin size={12} /> Pinned
